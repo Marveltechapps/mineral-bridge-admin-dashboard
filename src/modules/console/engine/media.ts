@@ -281,7 +281,7 @@ D.newLot = (c?: any) => {
   save.go = () => {
     if (db.live && V.persistLotCreate) {
       const u = V.val(c, 'unit', 'kg');
-      if (['g', 'kg', 't', 'ct'].indexOf(u) < 0) return c.toast('Unit must be g, kg, t or ct');
+      if (['g', 'kg', 't'].indexOf(u) < 0) return c.toast('Live lots use units g, kg, or t');
       const name = V.val(c, 'name', '');
       if (!name) return c.toast('Name the lot');
       const mineral = V.val(c, 'mineral', '');
@@ -289,7 +289,10 @@ D.newLot = (c?: any) => {
       if (!filed || !filed.sub.active || !filed.cat.active) return c.toast('Pick an active subcategory');
       const avail = +V.val(c, 'avail', '');
       if (!(avail > 0)) return c.toast('Enter a quantity greater than 0');
-      V.persistLotCreate(c, { name, mineral, unit: u, avail, origin: V.val(c, 'origin', ''), form: V.val(c, 'form', ''), grade: V.val(c, 'cert', '') }, { media: s.media.map((m?: any) => m.file).filter(Boolean), docs: s.docs.map((d?: any) => d.file).filter(Boolean) });
+      const origin = String(V.val(c, 'origin', '') || '').trim();
+      if (origin.length < 2) return c.toast('Add an origin');
+      const minOrder = +V.val(c, 'min', 0);
+      V.persistLotCreate(c, { name, mineral, unit: u, avail, origin, form: V.val(c, 'form', ''), grade: V.val(c, 'cert', ''), minOrder: minOrder > 0 ? minOrder : undefined }, { media: s.media.map((m?: any) => m.file).filter(Boolean), docs: s.docs.map((d?: any) => d.file).filter(Boolean) });
       c.nl = { media: [], docs: [] };
       return;
     }

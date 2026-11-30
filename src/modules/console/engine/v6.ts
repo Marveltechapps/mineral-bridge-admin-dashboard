@@ -169,7 +169,7 @@ D.invoice = (c?: any, id?: any) => {
   const gen = () => { const r = +V.val(c, 'rate', iv.rate); if (isNaN(r) || r < 0) return c.toast('Enter a valid tax rate'); if (o.live && V.persistInvoice) { V.persistInvoice(c, o, r); c.form = {}; c.commit('Invoice saved for ' + o.id); return; } o.invoice = Object.assign(o.invoice || {}, { no: iv.no, at: now(), rate: r }); A.issueDoc(db, iv.title, iv.no, 'order', o.id, now(), 'issued', V.me(c).name); V.log(c, 'Invoice', iv.no, iv.issued ? 'Invoice regenerated' : 'Invoice generated', '', money(V.invoiceOf(db, o).total)); c.form = {}; c.commit(iv.no + (iv.issued ? ' regenerated' : ' generated')); };
   acts.push(V.act(c, iv.issued ? 'Regenerate invoice' : 'Generate invoice', gen, iv.issued ? 2 : 1, 'finance'));
   if (iv.issued) {
-    acts.push({ label: 'Download PDF', style: V.B[1], go: () => { V.download(iv.no + '.pdf', invPdf(o, iv)); V.log(c, 'Invoice', iv.no, 'Downloaded'); c.commit('Downloaded ' + iv.no); } });
+    acts.push({ label: 'Download PDF', style: V.B[1], go: () => { const no = (o.invoice && (o.invoice.docNo || o.invoice.no)) || iv.no; if (o.live && V.downloadDocument && no) { V.downloadDocument(c, { live: true, no }); V.log(c, 'Invoice', no, 'Downloaded'); return; } if (o.live) return c.toast('The invoice is not available yet'); V.download(iv.no + '.pdf', invPdf(o, iv)); V.log(c, 'Invoice', iv.no, 'Downloaded'); c.commit('Downloaded ' + iv.no); } });
     acts.push(V.act(c, 'Send to ' + (o.kind === 'buy' ? 'buyer' : 'seller'), () => { o.invoice.sent = (o.invoice.sent || 0) + 1; V.tell(c, o.cust, iv.title + ' ' + iv.no, o.id); V.log(c, 'Invoice', iv.no, 'Sent to customer'); c.commit(iv.no + ' sent to ' + iv.cust.name); }, 2, 'finance'));
   }
   acts.push({ label: 'Open ' + o.id, style: V.B[2], go: () => c.openOrder(o.id) });
@@ -328,8 +328,8 @@ V.auDetail = (db?: any, a?: any) => {
   const st = V.auSt(a, now()), t = V.top(a);
   if (st === 'Live' && a.closes - now() < A.H) return ['Live · ending soon', 'warn', ''];
   if (st !== 'Closed') return [st, st === 'Live' ? 'ok' : st === 'Upcoming' ? 'info' : st === 'Paused' ? 'warn' : st === 'Cancelled' ? 'err' : 'mute', ''];
-  if (!t) return ['Unsold · no bids', 'mute', ''];
-  if (a.reserve && t.amt < a.reserve) return ['Unsold · reserve not met', 'err', ''];
+  if (a.outcome === 'reserve_not_met' || (a.outcome !== 'sold' && t && a.reserve && t.amt < a.reserve)) return ['Unsold · reserve not met', 'err', ''];
+  if (a.outcome === 'no_bids' || (a.outcome !== 'sold' && !t)) return ['Unsold · no bids', 'mute', ''];
   const o = a.orderId && db.orders.find((x?: any) => x.id === a.orderId);
   if (!o) return ['Ended · award pending', 'warn', ''];
   const n = A.nextInfo(o);
@@ -362,7 +362,7 @@ V.page = (c?: any) => {
       const l = A.lot(db, a.lot), tb = V.top(a), d = V.auDetail(db, a), w = a.winner ? cu(a.winner) : null, s = V.auSt(a, N);
       const winnerText = w && w.name && w.name !== a.winner ? A.cname(w) : (a.winnerName || '');
       const name = A.lotName(db, a.lot, a.name || a.lot || a.id), grade = l && l.grade ? l.grade : '', unit = l && l.unit ? l.unit : '';
-      return { cells: [{ t: a.id, id: 1 }, { t: name, s: (l ? l.id : (a.lot || '')) + (grade ? ' · ' + grade : '') }, { t: A.qfmt(a.qty, unit) }, { t: tb ? money(tb.amt) : 'No bids', s: 'Start ' + money(a.start) + (a.reserve ? ' · reserve ' + money(a.reserve) : ''), b: !!tb }, { t: Array.isArray(a.bids) ? a.bids.length : 0 }, { t: d[0], pill: d[1] }, { t: s === 'Live' || s === 'Paused' ? A.left(a.closes - N) : A.fmt(a.closes), s: s === 'Upcoming' ? 'Opens ' + A.fmt(a.opens) : s === 'Live' ? 'left' : '' }, { t: winnerText || '—', s: a.orderId ? a.orderId + (d[2] ? ' · ' + d[2] : '') : '' }], go: () => c.openDrawer('auction', a.id) };
+      return { cells: [{ t: a.id, id: 1 }, { t: name, s: (l ? l.id : (a.lot || '')) + (grade ? ' · ' + grade : '') }, { t: A.qfmt(a.qty, unit) }, { t: tb ? money(tb.amt) : 'No bids', s: 'Start ' + money(a.start) + (a.reserve ? ' · reserve ' + money(a.reserve) : ''), b: !!tb }, { t: Array.isArray(a.bids) ? a.bids.length : 0 }, { t: d[0], pill: d[1] }, { t: s === 'Live' || s === 'Paused' ? A.left(a.closes - N) : A.fmt(a.closes), s: s === 'Upcoming' ? 'Opens ' + A.fmt(a.opens) : s === 'Live' ? 'left' : '' }, { t: winnerText || (a.outcome === 'reserve_not_met' ? 'Reserve not met' : a.outcome === 'no_bids' ? 'No bids' : '—'), s: a.orderId ? a.orderId + (d[2] ? ' · ' + d[2] : '') : '' }], go: () => c.openDrawer('auction', a.id) };
     });
     out.hasTable = true; out.hasChipsOrTools = true;
     return out;
@@ -440,7 +440,7 @@ const nl0 = D.newLot;
 D.newLot = (c?: any) => {
   const v = nl0(c), db = c.state.db;
   const subs: any[] = []; V.cats(db).filter((k?: any) => k.active).forEach((k?: any) => k.subs.filter((s?: any) => s.active).forEach((s?: any) => subs.push([s.id, k.label + ' › ' + s.label])));
-  v.inputs = v.inputs.map((i?: any) => /^Subcategory key|^Mineral \(e\.g/.test(i.label) ? choiceField(c, 'mineral', 'Subcategory *', subs, c.form.mineral || 'gold') : /^Unit \(g/.test(i.label) ? choiceField(c, 'unit', 'Unit *', [['g', 'Grams (g)'], ['kg', 'Kilograms (kg)'], ['t', 'Tonnes (t)'], ['ct', 'Carats (ct)']], c.form.unit || 'kg') : i);
+  v.inputs = v.inputs.map((i?: any) => /^Subcategory key|^Mineral \(e\.g/.test(i.label) ? choiceField(c, 'mineral', 'Subcategory *', subs, c.form.mineral || (subs[0] && subs[0][0]) || '') : /^Unit \(g/.test(i.label) ? choiceField(c, 'unit', 'Unit *', [['g', 'Grams (g)'], ['kg', 'Kilograms (kg)'], ['t', 'Tonnes (t)']], c.form.unit || 'kg') : /^Origin/.test(i.label) ? Object.assign({}, i, { label: 'Origin *' }) : i);
   return v;
 };
 V.v6Ready = true;

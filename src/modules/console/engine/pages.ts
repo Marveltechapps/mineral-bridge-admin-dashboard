@@ -6,7 +6,11 @@ import { MBA, MBV } from './registry';
 const V = MBV;
 const auSt = (a?: any, now?: any) => a.cancelled ? 'Cancelled' : (a.closed || a.closes <= now) ? 'Closed' : a.opens > now ? 'Upcoming' : a.paused ? 'Paused' : 'Live';
 V.auSt = auSt;
-const top = (a?: any) => a && Array.isArray(a.bids) && a.bids.length ? a.bids[a.bids.length - 1] : null;
+const top = (a?: any) => {
+  if (!a) return null;
+  if ((a.closed || a.outcome) && a.finalBid > 0) return { amt: a.finalBid, cust: a.winner || '', at: a.closes };
+  return Array.isArray(a.bids) && a.bids.length ? a.bids[a.bids.length - 1] : null;
+};
 const bidCount = (a?: any) => a && Array.isArray(a.bids) ? a.bids.length : 0;
 const lastThreadMessage = (t?: any) => {
   const msgs = t && Array.isArray(t.msgs) ? t.msgs : [];
@@ -78,7 +82,7 @@ V.page = (c?: any) => {
     const ch = setC(V.chips(c, 'auctions', labels, labels.map(l => l === 'All' ? db.auctions.length : db.auctions.filter((a?: any) => auSt(a, now) === l).length)));
     const list = db.auctions.filter((a?: any) => (ch === 'All' || auSt(a, now) === ch) && V.match(c, [a.id, a.lot, lotBits(db, a).name]));
     out.tools = [V.act(c, 'New auction', () => c.openDrawer('newAuction', 'new'), 1, 'auction')]; out.hasTools = true;
-    out.table = V.table(c, 'auctions', [['AUCTION', '.8fr', (a?: any) => a.id], ['LOT', '1.6fr'], ['QUANTITY', '.8fr'], ['TOP BID', '1fr', (a?: any) => top(a) ? top(a).amt : 0], ['BIDS', '.6fr', (a?: any) => bidCount(a)], ['STATUS', '.9fr'], ['CLOSES', '1fr', (a?: any) => a.closes], ['WINNER', '1.2fr']], list.sort((a?: any, b?: any) => b.closes - a.closes), (a?: any) => { const lot = lotBits(db, a), s = auSt(a, now), tb = top(a), w = a.winner ? cu(a.winner) : null; return { cells: [{ t: a.id, id: 1 }, { t: lot.name, s: (lot.l ? lot.l.id : (a.lot || '')) + (lot.grade ? ' · ' + lot.grade : '') }, { t: M.qfmt(a.qty, lot.unit) }, { t: tb ? money(tb.amt) : 'No bids', s: 'Start ' + money(a.start), b: !!tb }, { t: bidCount(a) }, { t: s, pill: s === 'Live' ? 'ok' : s === 'Upcoming' ? 'info' : s === 'Paused' ? 'warn' : s === 'Cancelled' ? 'err' : 'mute' }, { t: s === 'Live' || s === 'Paused' ? M.left(a.closes - now) : M.fmt(a.closes), s: s === 'Upcoming' ? 'Opens ' + M.fmt(a.opens) : '' }, { t: shownWinner(a, w) || (s === 'Closed' && !tb ? 'Unsold' : '—'), s: a.orderId || '' }], go: () => c.openDrawer('auction', a.id) }; });
+    out.table = V.table(c, 'auctions', [['AUCTION', '.8fr', (a?: any) => a.id], ['LOT', '1.6fr'], ['QUANTITY', '.8fr'], ['TOP BID', '1fr', (a?: any) => top(a) ? top(a).amt : 0], ['BIDS', '.6fr', (a?: any) => bidCount(a)], ['STATUS', '.9fr'], ['CLOSES', '1fr', (a?: any) => a.closes], ['WINNER', '1.2fr']], list.sort((a?: any, b?: any) => b.closes - a.closes), (a?: any) => { const lot = lotBits(db, a), s = auSt(a, now), tb = top(a), w = a.winner ? cu(a.winner) : null; return { cells: [{ t: a.id, id: 1 }, { t: lot.name, s: (lot.l ? lot.l.id : (a.lot || '')) + (lot.grade ? ' · ' + lot.grade : '') }, { t: M.qfmt(a.qty, lot.unit) }, { t: tb ? money(tb.amt) : 'No bids', s: 'Start ' + money(a.start), b: !!tb }, { t: bidCount(a) }, { t: s, pill: s === 'Live' ? 'ok' : s === 'Upcoming' ? 'info' : s === 'Paused' ? 'warn' : s === 'Cancelled' ? 'err' : 'mute' }, { t: s === 'Live' || s === 'Paused' ? M.left(a.closes - now) : M.fmt(a.closes), s: s === 'Upcoming' ? 'Opens ' + M.fmt(a.opens) : '' }, { t: shownWinner(a, w) || (a.outcome === 'reserve_not_met' ? 'Reserve not met' : a.outcome === 'no_bids' ? 'No bids' : (s === 'Closed' && !tb ? 'Unsold' : '—')), s: a.orderId || '' }], go: () => c.openDrawer('auction', a.id) }; });
     return out;
   }
   if (nav === 'customers') {

@@ -640,6 +640,7 @@ V.persistLot = (c: any, lot: any, extra?: { minOrder?: number; referencePrice?: 
 
 V.persistLotCreate = (c: any, input: {
   name: string; mineral: string; unit: string; avail: number; origin: string; grade?: string; form?: string;
+  minOrder?: number; referencePrice?: number;
 }, files?: { media?: File[]; docs?: File[] }) => {
   if (!c?.state?.db?.live) return;
   const unit = lotApiUnit(input.unit);
@@ -656,6 +657,8 @@ V.persistLotCreate = (c: any, input: {
     origin: input.origin.trim(),
     grade: input.grade?.trim() || undefined,
     form: input.form?.trim() || undefined,
+    ...(input.minOrder && input.minOrder > 0 ? { minOrder: input.minOrder } : {}),
+    ...(input.referencePrice && input.referencePrice > 0 ? { referencePrice: input.referencePrice } : {}),
   }).then(async (created: any) => {
     c.form = {};
     c.setState({ drawer: null });
@@ -731,6 +734,17 @@ V.persistHold = (c: any, lot: any) => {
     if (!lot.onHold) lot.holdReason = '';
     return reload(c);
   }).catch((err) => fail(c, err));
+};
+
+V.persistShipmentEdit = (c: any, order: { live?: boolean; ship?: { id?: string } }, input: { partner?: string; mode?: string; contact?: string; from?: string; to?: string }) => {
+  if (!c?.state?.db?.live || !order?.live || !order.ship?.id) return;
+  void adminApi.patch(`/shipments/${encodeURIComponent(order.ship.id)}`, {
+    partner: input.partner,
+    mode: input.mode,
+    contact: input.contact,
+    from: input.from,
+    to: input.to,
+  }).then(() => reload(c)).catch((err) => fail(c, err));
 };
 
 V.persistShipment = (c: any, shipment: any, location: string) => {
@@ -991,11 +1005,17 @@ V.persistAuctionExtend = (c: any, auction: any, hours = 1) => {
 V.persistAuctionClose = (c: any, auction: any) => {
   if (!auction?.live || !auction.auctionId || !c?.state?.db?.live) return;
   const id = encodeURIComponent(auction.auctionId);
+  const finalize = () => adminApi.post<{ outcome?: { result?: string } }>(`/auctions/${id}/finalize`, {});
+  // Closing is idempotent. If the auction is already ended, still ask the server to declare the winner.
   void adminApi.post(`/auctions/${id}/transition`, { to: 'ended' })
-    .then(() => adminApi.post<{ outcome?: { result?: string } }>(`/auctions/${id}/finalize`, {}))
+    .catch((err: { code?: string }) => {
+      if (err?.code === 'auction/invalid-transition') return null;
+      throw err;
+    })
+    .then(() => finalize())
     .then((done) => {
       const result = done?.outcome?.result;
-      c.commit(auction.id + (result === 'sold' ? ' closed and awarded' : result === 'reserve_not_met' ? ' closed · reserve not met' : ' closed'));
+      c.commit(auction.id + (result === 'sold' ? ' closed and awarded' : result === 'reserve_not_met' ? ' closed · reserve not met' : result === 'no_bids' ? ' closed · no bids' : ' closed'));
       return reload(c);
     })
     .catch((err) => fail(c, err));
