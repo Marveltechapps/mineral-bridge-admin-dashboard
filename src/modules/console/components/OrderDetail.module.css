@@ -22,11 +22,15 @@
 
 /* Body */
 .body { display: grid; grid-template-columns: minmax(0,1.75fr) minmax(300px,1fr); gap: 16px; align-items: start; }
+@media (max-width: 800px) {
+  .body { grid-template-columns: minmax(0, 1fr); }
+  .side { position: static; }
+}
 .main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .side { position: sticky; top: 88px; display: flex; flex-direction: column; gap: 14px; }
 
 /* Info cards */
-.infoGrid { display: grid; grid-template-columns: repeat(auto-fill,minmax(300px,1fr)); gap: 14px; }
+.infoGrid { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,300px),1fr)); gap: 14px; }
 .info { padding: 16px 18px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .infoTitle { margin-bottom: 8px; }
 .infoRow { display: flex; justify-content: space-between; gap: 14px; padding: 6px 0; border-top: 1px solid var(--line2); }

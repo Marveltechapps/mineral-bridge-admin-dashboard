@@ -626,6 +626,10 @@ V.persistLot = (c: any, lot: any, extra?: { minOrder?: number; referencePrice?: 
   void adminApi.patch(`/catalogue/lots/${encodeURIComponent(lot.id)}`, {
     name: lot.name,
     grade: lot.grade || undefined,
+    form: lot.form ?? undefined,
+    origin: lot.origin ?? undefined,
+    lab: lot.lab ?? undefined,
+    cert: lot.cert ?? undefined,
     avail: Number(lot.avail),
     unit,
     status: lot.status,
@@ -642,11 +646,13 @@ V.persistLotCreate = (c: any, input: {
   if (!unit) return c.toast('Live lots use units g, kg, or t only');
   if (!input.name.trim()) return c.toast('Name the lot');
   if (!input.origin.trim()) return c.toast('Add an origin');
+  if (!input.mineral.trim()) return c.toast('Pick an active subcategory');
+  if (!(Number(input.avail) > 0)) return c.toast('Enter a quantity greater than 0');
   void adminApi.post('/catalogue/lots', {
     name: input.name.trim(),
-    mineral: input.mineral.trim() || 'gold',
+    mineral: input.mineral.trim(),
     unit,
-    avail: Number(input.avail) || 0,
+    avail: Number(input.avail),
     origin: input.origin.trim(),
     grade: input.grade?.trim() || undefined,
     form: input.form?.trim() || undefined,
@@ -754,6 +760,24 @@ V.persistAuction = (c: any, input: { productId?: string; name: string; qty: numb
     closesAt,
     productId: input.productId,
   }).then(() => reload(c)).catch((err) => fail(c, err));
+};
+
+V.persistAuctionUpdate = (c: any, auction: any, input: { qty: number; unit: string; start: number; step: number; reserve?: number; opensHours?: number; durHours: number; upcoming?: boolean }) => {
+  if (!auction || !c?.state?.db?.live) return;
+  const opens = input.upcoming && input.opensHours != null ? Date.now() + Number(input.opensHours) * 3600_000 : Number(auction.opens);
+  const closes = Math.max(opens, Date.now()) + Number(input.durHours) * 3600_000;
+  void adminApi.patch(`/auctions/${encodeURIComponent(auction.auctionId || auction.id)}`, {
+    quantityGrams: gramsOf(Number(input.qty), input.unit),
+    startingBidMinor: Math.round(Number(input.start) * 100),
+    stepMinor: Math.round(Number(input.step) * 100),
+    reserveMinor: input.reserve ? Math.round(Number(input.reserve) * 100) : null,
+    opensAt: new Date(opens).toISOString(),
+    closesAt: new Date(closes).toISOString(),
+  }).then(() => {
+    c.commit((auction.id || 'Auction') + ' saved');
+    c.openDrawer('auction', auction.id);
+    return reload(c);
+  }).catch((err) => fail(c, err));
 };
 
 V.persistTemplate = (c: any, template: { id?: string; name: string; body: string }) => {
@@ -1011,6 +1035,28 @@ V.persistThreadCreate = (c: any, customer: any, input: { tag?: string; ref?: str
     c.commit('Message sent to ' + customer.name);
     await reload(c);
     c.openDrawer('thread', res.reference);
+  }).catch((err) => fail(c, err));
+};
+
+V.persistSupportEdit = (c: any, thread: any, input: { tag: string; ref?: string; assignee?: string }) => {
+  if (!thread?.id || !c?.state?.db?.live) return;
+  void adminApi.patch(`/support/${encodeURIComponent(thread.id)}`, {
+    topic: input.tag,
+    relatedRef: input.ref || null,
+    assigneeName: input.assignee || undefined,
+  }).then(() => {
+    c.commit(thread.id + ' saved');
+    c.openDrawer('thread', thread.id);
+    return reload(c);
+  }).catch((err) => fail(c, err));
+};
+
+V.persistSupportDelete = (c: any, thread: any, reason?: string) => {
+  if (!thread?.id || !c?.state?.db?.live) return;
+  void adminApi.delete(`/support/${encodeURIComponent(thread.id)}`, { reason: reason || undefined }).then(() => {
+    c.setState({ drawer: null });
+    c.commit(thread.id + ' deleted');
+    return reload(c);
   }).catch((err) => fail(c, err));
 };
 

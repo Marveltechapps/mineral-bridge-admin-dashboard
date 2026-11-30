@@ -284,7 +284,12 @@ D.newLot = (c?: any) => {
       if (['g', 'kg', 't', 'ct'].indexOf(u) < 0) return c.toast('Unit must be g, kg, t or ct');
       const name = V.val(c, 'name', '');
       if (!name) return c.toast('Name the lot');
-      V.persistLotCreate(c, { name, mineral: V.val(c, 'mineral', 'gold'), unit: u, avail: +V.val(c, 'avail', 0), origin: V.val(c, 'origin', ''), form: V.val(c, 'form', ''), grade: V.val(c, 'cert', '') }, { media: s.media.map((m?: any) => m.file).filter(Boolean), docs: s.docs.map((d?: any) => d.file).filter(Boolean) });
+      const mineral = V.val(c, 'mineral', '');
+      const filed = V.subOf ? V.subOf(db, mineral) : null;
+      if (!filed || !filed.sub.active || !filed.cat.active) return c.toast('Pick an active subcategory');
+      const avail = +V.val(c, 'avail', '');
+      if (!(avail > 0)) return c.toast('Enter a quantity greater than 0');
+      V.persistLotCreate(c, { name, mineral, unit: u, avail, origin: V.val(c, 'origin', ''), form: V.val(c, 'form', ''), grade: V.val(c, 'cert', '') }, { media: s.media.map((m?: any) => m.file).filter(Boolean), docs: s.docs.map((d?: any) => d.file).filter(Boolean) });
       c.nl = { media: [], docs: [] };
       return;
     }

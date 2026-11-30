@@ -8,6 +8,16 @@ const auSt = (a?: any, now?: any) => a.cancelled ? 'Cancelled' : (a.closed || a.
 V.auSt = auSt;
 const top = (a?: any) => a && Array.isArray(a.bids) && a.bids.length ? a.bids[a.bids.length - 1] : null;
 const bidCount = (a?: any) => a && Array.isArray(a.bids) ? a.bids.length : 0;
+const lastThreadMessage = (t?: any) => {
+  const msgs = t && Array.isArray(t.msgs) ? t.msgs : [];
+  const last = msgs.length ? msgs[msgs.length - 1] : null;
+  return { text: last && last.text ? String(last.text) : '', at: last && last.at ? last.at : 0, from: last && last.from ? last.from : '', who: last && last.who ? last.who : '' };
+};
+const shownWinner = (a?: any, person?: any) => {
+  if (!a || !a.winner) return '';
+  if (person && person.name && person.name !== a.winner) return MBA.cname(person);
+  return a.winnerName || '';
+};
 const lotBits = (db?: any, a?: any) => {
   const l = MBA.lot(db, a && a.lot);
   return { l, name: MBA.lotName(db, a && a.lot, a && (a.name || a.lot || a.id)), grade: l && l.grade ? l.grade : '', unit: l && l.unit ? l.unit : '' };
@@ -68,7 +78,7 @@ V.page = (c?: any) => {
     const ch = setC(V.chips(c, 'auctions', labels, labels.map(l => l === 'All' ? db.auctions.length : db.auctions.filter((a?: any) => auSt(a, now) === l).length)));
     const list = db.auctions.filter((a?: any) => (ch === 'All' || auSt(a, now) === ch) && V.match(c, [a.id, a.lot, lotBits(db, a).name]));
     out.tools = [V.act(c, 'New auction', () => c.openDrawer('newAuction', 'new'), 1, 'auction')]; out.hasTools = true;
-    out.table = V.table(c, 'auctions', [['AUCTION', '.8fr', (a?: any) => a.id], ['LOT', '1.6fr'], ['QUANTITY', '.8fr'], ['TOP BID', '1fr', (a?: any) => top(a) ? top(a).amt : 0], ['BIDS', '.6fr', (a?: any) => bidCount(a)], ['STATUS', '.9fr'], ['CLOSES', '1fr', (a?: any) => a.closes], ['WINNER', '1.2fr']], list.sort((a?: any, b?: any) => b.closes - a.closes), (a?: any) => { const lot = lotBits(db, a), s = auSt(a, now), tb = top(a), w = a.winner ? cu(a.winner) : null; return { cells: [{ t: a.id, id: 1 }, { t: lot.name, s: (lot.l ? lot.l.id : (a.lot || '')) + (lot.grade ? ' · ' + lot.grade : '') }, { t: M.qfmt(a.qty, lot.unit) }, { t: tb ? money(tb.amt) : 'No bids', s: 'Start ' + money(a.start), b: !!tb }, { t: bidCount(a) }, { t: s, pill: s === 'Live' ? 'ok' : s === 'Upcoming' ? 'info' : s === 'Paused' ? 'warn' : s === 'Cancelled' ? 'err' : 'mute' }, { t: s === 'Live' || s === 'Paused' ? M.left(a.closes - now) : M.fmt(a.closes), s: s === 'Upcoming' ? 'Opens ' + M.fmt(a.opens) : '' }, { t: w ? M.cname(w) : s === 'Closed' && !tb ? 'Unsold' : '—', s: a.orderId || '' }], go: () => c.openDrawer('auction', a.id) }; });
+    out.table = V.table(c, 'auctions', [['AUCTION', '.8fr', (a?: any) => a.id], ['LOT', '1.6fr'], ['QUANTITY', '.8fr'], ['TOP BID', '1fr', (a?: any) => top(a) ? top(a).amt : 0], ['BIDS', '.6fr', (a?: any) => bidCount(a)], ['STATUS', '.9fr'], ['CLOSES', '1fr', (a?: any) => a.closes], ['WINNER', '1.2fr']], list.sort((a?: any, b?: any) => b.closes - a.closes), (a?: any) => { const lot = lotBits(db, a), s = auSt(a, now), tb = top(a), w = a.winner ? cu(a.winner) : null; return { cells: [{ t: a.id, id: 1 }, { t: lot.name, s: (lot.l ? lot.l.id : (a.lot || '')) + (lot.grade ? ' · ' + lot.grade : '') }, { t: M.qfmt(a.qty, lot.unit) }, { t: tb ? money(tb.amt) : 'No bids', s: 'Start ' + money(a.start), b: !!tb }, { t: bidCount(a) }, { t: s, pill: s === 'Live' ? 'ok' : s === 'Upcoming' ? 'info' : s === 'Paused' ? 'warn' : s === 'Cancelled' ? 'err' : 'mute' }, { t: s === 'Live' || s === 'Paused' ? M.left(a.closes - now) : M.fmt(a.closes), s: s === 'Upcoming' ? 'Opens ' + M.fmt(a.opens) : '' }, { t: shownWinner(a, w) || (s === 'Closed' && !tb ? 'Unsold' : '—'), s: a.orderId || '' }], go: () => c.openDrawer('auction', a.id) }; });
     return out;
   }
   if (nav === 'customers') {
@@ -134,8 +144,8 @@ V.page = (c?: any) => {
   }
   if (nav === 'support') {
     const ch = setC(V.chips(c, 'th', ['All', 'Unread', 'Open', 'Resolved']));
-    const list = db.threads.filter((t?: any) => (ch === 'All' || (ch === 'Unread' ? t.unread > 0 : t.status === ch.toLowerCase())) && V.match(c, [t.id, cu(t.cust).name, t.ref, t.tag, t.msgs[t.msgs.length - 1].text]));
-    out.table = V.table(c, 'th', [['THREAD', '.6fr', (t?: any) => t.id], ['CUSTOMER', '1.2fr'], ['TOPIC', '1fr', (t?: any) => t.tag], ['LAST MESSAGE', '2.4fr'], ['ASSIGNEE', '1fr', (t?: any) => t.assignee], ['STATUS', '.8fr'], ['UPDATED', '.8fr', (t?: any) => t.msgs[t.msgs.length - 1].at]], list.sort((a?: any, b?: any) => b.msgs[b.msgs.length - 1].at - a.msgs[a.msgs.length - 1].at), (t?: any) => { const m = t.msgs[t.msgs.length - 1]; return { hl: t.unread > 0, cells: [{ t: t.id, id: 1 }, { t: cu(t.cust).name, s: cu(t.cust).business || 'Individual' }, { t: t.tag, s: t.ref || '' }, { t: m.text, s: (m.from === 'cust' ? 'Customer' : m.who) }, { t: t.assignee }, { t: t.unread ? t.unread + ' unread' : t.status, pill: t.unread ? 'info' : t.status === 'resolved' ? 'ok' : 'mute' }, { t: M.ago(now - m.at) + ' ago' }], go: () => c.openDrawer('thread', t.id) }; });
+    const list = db.threads.filter((t?: any) => (ch === 'All' || (ch === 'Unread' ? t.unread > 0 : t.status === ch.toLowerCase())) && V.match(c, [t.id, cu(t.cust).name, t.ref, t.tag, lastThreadMessage(t).text]));
+    out.table = V.table(c, 'th', [['THREAD', '.6fr', (t?: any) => t.id], ['CUSTOMER', '1.2fr'], ['TOPIC', '1fr', (t?: any) => t.tag], ['LAST MESSAGE', '2.4fr'], ['ASSIGNEE', '1fr', (t?: any) => t.assignee], ['STATUS', '.8fr'], ['UPDATED', '.8fr', (t?: any) => lastThreadMessage(t).at]], list.sort((a?: any, b?: any) => lastThreadMessage(b).at - lastThreadMessage(a).at), (t?: any) => { const m = lastThreadMessage(t); return { hl: t.unread > 0, cells: [{ t: t.id, id: 1 }, { t: cu(t.cust).name, s: cu(t.cust).business || 'Individual' }, { t: t.tag, s: t.ref || '' }, { t: m.text || 'No messages yet', s: m.text ? (m.from === 'cust' ? 'Customer' : m.who) : '' }, { t: t.assignee }, { t: t.unread ? t.unread + ' unread' : t.status, pill: t.unread ? 'info' : t.status === 'resolved' ? 'ok' : 'mute' }, { t: m.at ? M.ago(now - m.at) + ' ago' : '—' }], go: () => c.openDrawer('thread', t.id) }; });
     return out;
   }
   if (nav === 'notifications') {

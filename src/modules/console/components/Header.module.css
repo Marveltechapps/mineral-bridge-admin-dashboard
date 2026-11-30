@@ -15,3 +15,10 @@
 .menuName { font-size: 12.5px; font-weight: 700; }
 .menuMeta { font-size: 11px; font-weight: 600; color: var(--ink3); }
 .signOut { width: 100%; display: flex; align-items: center; gap: 9px; padding: 11px 12px; border: none; background: none; border-radius: 10px; cursor: pointer; font-size: 12.5px; font-weight: 700; color: var(--errInk); }
+
+@media (max-width: 860px) {
+  .header { padding: 0 12px; gap: 8px; }
+  .search { width: auto; flex: 1 1 120px; min-width: 0; }
+  .theme { padding: 0 10px; }
+  .first { display: none; }
+}

@@ -14,7 +14,7 @@
 .cardTitle { font-family: 'Poppins'; font-size: 14px; font-weight: 700; }
 
 /* Settings */
-.settings { display: grid; grid-template-columns: repeat(auto-fill,minmax(320px,1fr)); gap: 14px; }
+.settings { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,320px),1fr)); gap: 14px; }
 .settingsCard { padding: 18px; display: flex; flex-direction: column; gap: 12px; }
 .settingsField { display: flex; flex-direction: column; gap: 5px; }
 .settingsLabel { font-size: 11px; font-weight: 700; color: var(--ink2); }
@@ -35,7 +35,7 @@
 .pager button { height: 28px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font-size: 11px; font-weight: 700; cursor: pointer; }
 
 /* Mini lists */
-.minis { display: grid; grid-template-columns: repeat(auto-fit,minmax(340px,1fr)); gap: 14px; }
+.minis { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,340px),1fr)); gap: 14px; }
 .mini { overflow: hidden; }
 .miniTitle { padding: 14px 18px; border-bottom: 1px solid var(--line2); }
 .miniItem { display: flex; align-items: center; gap: 12px; padding: 11px 18px; border-bottom: 1px solid var(--line2); }

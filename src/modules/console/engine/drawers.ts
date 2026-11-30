@@ -142,7 +142,10 @@ D.tpl = (c?: any, id?: any) => {
     actions: [V.act(c, 'Save as v' + (t.ver + 1), () => { const b = V.val(c, 'body', t.body); if (b === t.body) return c.toast('No changes'); t.body = b; t.ver++; t.updated = now(); V.log(c, 'Template', t.name, 'Template updated', 'v' + (t.ver - 1), 'v' + t.ver); c.form = {}; c.commit(t.name + ' saved as v' + t.ver + ' — new documents use it'); if (c.state.db.live && V.persistTemplate) V.persistTemplate(c, { id: t.id, name: t.name, body: b }); }, 1, 'settings')] };
 };
 D.thread = (c?: any, id?: any) => {
-  const db = c.state.db, t = db.threads.find((x?: any) => x.id === id), cu = MBA.cust(db, t.cust), acts = [];
+  const db = c.state.db, t = db.threads.find((x?: any) => x.id === id);
+  if (!t) return { title: 'Conversation', sub: '', fields: [], sections: [{ title: 'Conversation', items: [{ t: 'This conversation is not on the loaded page.' }] }], inputs: [], actions: [] };
+  if (!Array.isArray(t.msgs)) t.msgs = [];
+  const cu = MBA.cust(db, t.cust), acts = [];
   if (t.unread) t.unread = 0;
   acts.push(V.act(c, 'Send reply', () => { const r = (c.state.reply || '').trim(); if (!r) return c.toast('Write a reply'); t.msgs.push({ from: 'admin', who: V.me(c).name, text: r, at: now() }); t.status = 'open'; V.tell(c, t.cust, 'New message from Mineral Bridge', t.ref || t.id); V.log(c, 'Support', t.id, 'Replied'); c.setState({ reply: '' }); c.commit('Reply sent'); if (t.live && V.persistSupportReply) V.persistSupportReply(c, t, r); }, 1, 'support'));
   acts.push(V.act(c, t.status === 'resolved' ? 'Reopen' : 'Mark resolved', () => { t.status = t.status === 'resolved' ? 'open' : 'resolved'; V.log(c, 'Support', t.id, t.status === 'resolved' ? 'Resolved' : 'Reopened'); c.commit(t.id + ' ' + t.status); if (t.live && V.persistSupportStatus) V.persistSupportStatus(c, t, t.status); }, 2, 'support'));
@@ -150,7 +153,7 @@ D.thread = (c?: any, id?: any) => {
   const o = t.ref && db.orders.find((x?: any) => x.id === t.ref);
   if (o) acts.push({ label: 'Open ' + o.id, style: V.B[2], go: () => c.openOrder(o.id) });
   return { title: cu.name + ' · ' + t.tag, sub: t.id + (t.ref ? ' · ' + t.ref : '') + ' · assigned to ' + t.assignee, pill: t.status, pillStyle: V.pill(t.status === 'resolved' ? 'ok' : 'info'), fields: [],
-    sections: [{ title: 'Conversation', items: t.msgs.map((m?: any) => ({ t: m.text, s: (m.from === 'cust' ? cu.name : m.who) + ' · ' + MBA.fmt(m.at), mine: m.from === 'admin' })) }],
+    sections: [{ title: 'Conversation', items: t.msgs.length ? t.msgs.map((m?: any) => ({ t: m.text, s: (m.from === 'cust' ? cu.name : m.who) + ' · ' + MBA.fmt(m.at), mine: m.from === 'admin' })) : [{ t: 'No messages yet', s: 'A reply will start the conversation' }] }],
     reply: true, replies: MBA.SAVED.map((s?: any) => ({ label: s.length > 46 ? s.slice(0, 44) + '…' : s, go: () => c.setState({ reply: s }) })), inputs: [], actions: acts };
 };
 D.notif = (c?: any, i?: any) => {

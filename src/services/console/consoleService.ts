@@ -92,6 +92,18 @@ function hydrateSellReports<T extends ConsoleDb>(db: T): T {
   return db;
 }
 
+function appendMissing(rows: unknown, extra: unknown): unknown[] {
+  const list = Array.isArray(rows) ? rows.slice() : [];
+  const seen = new Set(list.map((row) => String((row as { id?: string })?.id ?? '')));
+  for (const row of Array.isArray(extra) ? extra : []) {
+    const id = String((row as { id?: string })?.id ?? '');
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    list.push(row);
+  }
+  return list;
+}
+
 /** Loads every console page. The API returns one page; this follows `totals` so rows past the first page are not dropped. */
 export async function getConsoleDb(): Promise<ConsoleDb> {
   try {
@@ -104,14 +116,25 @@ export async function getConsoleDb(): Promise<ConsoleDb> {
     const size = Number(first.pageSize) || pageSize;
     const pages = Math.min(20, Math.max(1, ...LIST_KEYS.map((key) => Math.ceil(Number(totals[key] ?? 0) / size))));
     const db: ConsoleDb = { ...first };
+    const joined = { customers: [] as unknown[], orders: [] as unknown[], lots: [] as unknown[] };
+    const takeJoined = (page: ConsoleDb & { joinedCustomers?: unknown[]; joinedOrders?: unknown[]; joinedLots?: unknown[] }) => {
+      joined.customers.push(...(page.joinedCustomers || []));
+      joined.orders.push(...(page.joinedOrders || []));
+      joined.lots.push(...(page.joinedLots || []));
+    };
+    takeJoined(first);
     for (let page = 2; page <= pages; page += 1) {
-      const next = await adminApi.get<ConsoleDb>(`console?page=${page}&pageSize=${size}`);
+      const next = await adminApi.get<ConsoleDb & { joinedCustomers?: unknown[]; joinedOrders?: unknown[]; joinedLots?: unknown[] }>(`console?page=${page}&pageSize=${size}`);
+      takeJoined(next);
       for (const key of LIST_KEYS) {
         const prev = Array.isArray(db[key]) ? db[key] as unknown[] : [];
         const more = Array.isArray(next[key]) ? next[key] as unknown[] : [];
         db[key] = [...prev, ...more];
       }
     }
+    db.customers = appendMissing(db.customers, joined.customers) as ConsoleDb['customers'];
+    db.orders = appendMissing(db.orders, joined.orders) as ConsoleDb['orders'];
+    db.lots = appendMissing(db.lots, joined.lots) as ConsoleDb['lots'];
     return hydrateSellReports({ ...db, live: true, staff: staffFromMe(me, access.roleKey), totals });
   } catch (err) {
     if (err instanceof AdminApiError && err.status === 401) return emptyConsole();
