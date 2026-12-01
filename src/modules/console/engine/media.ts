@@ -3,6 +3,7 @@
 import { MBA, MBV } from './registry';
 import { XLSX_URL } from './registry';
 import { kycDocPreview } from './kycDocs';
+import { openPrivateAdminFile } from '../../../lib/secureFile';
 
 const V = MBV, D = V.D, M = () => MBA;
 const now = () => Date.now();
@@ -321,7 +322,7 @@ const kycD = D.kyc;
 D.kyc = (c?: any, ref?: any) => {
   const v = kycD(c, ref), db = c.state.db, k = db.kyc.find((x?: any) => x.ref === ref);
   const sec = v.sections.find((s?: any) => s.title === 'Documents');
-  if (sec) sec.items = k.docs.map((d?: any, i?: any) => { const preview = kycDocPreview(d); return { t: d.label, s: (d.name || kycFile(k, d)) + (d.note ? ' · ' + d.note : ''), r: kycWord(d.status), pill: true, pillStyle: V.pill(kycTone(d.status)), ph: preview.ph, img: preview.img, go: () => c.openDrawer('kycDoc', ref + '|' + i), btns: [{ label: 'View', go: () => c.openDrawer('kycDoc', ref + '|' + i) }, { label: 'Download', go: () => { if (d.url) { window.open(d.url, '_blank', 'noopener'); V.log(c, 'KYC', k.ref, 'Document opened', '', d.label); c.commit('Opened ' + (d.name || d.label)); return; } V.download(d.name || kycFile(k, d), kycBlob(db, k, d)); V.log(c, 'KYC', k.ref, 'Document downloaded', '', d.label); c.commit(); } }] }; });
+  if (sec) sec.items = k.docs.map((d?: any, i?: any) => { const preview = kycDocPreview(d); return { t: d.label, s: (d.name || kycFile(k, d)) + (d.note ? ' · ' + d.note : ''), r: kycWord(d.status), pill: true, pillStyle: V.pill(kycTone(d.status)), ph: preview.ph, img: preview.img, go: () => c.openDrawer('kycDoc', ref + '|' + i), btns: [{ label: 'View', go: () => c.openDrawer('kycDoc', ref + '|' + i) }, { label: 'Download', go: () => { if (d.url) { void openPrivateAdminFile(d.url); V.log(c, 'KYC', k.ref, 'Document opened', '', d.label); c.commit('Opened ' + (d.name || d.label)); return; } V.download(d.name || kycFile(k, d), kycBlob(db, k, d)); V.log(c, 'KYC', k.ref, 'Document downloaded', '', d.label); c.commit(); } }] }; });
   const flagged = k.docs.filter((d?: any) => d.status === 'flagged');
   if (flagged.length && k.status === 'pending') v.fields.push(kv('Flagged for re-upload', flagged.map((d?: any) => d.label).join(', ')));
   return v;
@@ -330,7 +331,7 @@ D.kycDoc = (c?: any, id?: any) => {
   const [ref, ix] = String(id).split('|'), i = +(ix as any), db = c.state.db, k = db.kyc.find((x?: any) => x.ref === ref), d = k.docs[i], cu = MBA.cust(db, k.cust);
   const name = d.name || kycFile(k, d), pdf = /\.pdf$/i.test(name), can = V.can(c, 'kyc'), open = k.status === 'pending';
   const acts = [{ label: '← Back to ' + k.ref, style: V.B[2], go: () => c.openDrawer('kyc', ref) }];
-  acts.push({ label: 'Download', style: V.B[2], go: () => { if (d.url) { window.open(d.url, '_blank', 'noopener'); V.log(c, 'KYC', k.ref, 'Document opened', '', d.label); c.commit('Opened ' + name); return; } V.download(name, kycBlob(db, k, d)); V.log(c, 'KYC', k.ref, 'Document downloaded', '', d.label); c.commit('Downloaded ' + name); } });
+  acts.push({ label: 'Download', style: V.B[2], go: () => { if (d.url) { void openPrivateAdminFile(d.url); V.log(c, 'KYC', k.ref, 'Document opened', '', d.label); c.commit('Opened ' + name); return; } V.download(name, kycBlob(db, k, d)); V.log(c, 'KYC', k.ref, 'Document downloaded', '', d.label); c.commit('Downloaded ' + name); } });
   if (i > 0) acts.push({ label: '‹ Previous', style: V.B[2], go: () => c.openDrawer('kycDoc', ref + '|' + (i - 1)) });
   if (i < k.docs.length - 1) acts.push({ label: 'Next ›', style: V.B[2], go: () => c.openDrawer('kycDoc', ref + '|' + (i + 1)) });
   if (open && d.status !== 'ok') acts.push(V.act(c, 'Mark verified', () => { d.status = 'ok'; d.note = ''; V.log(c, 'KYC', k.ref, 'Document verified', '', d.label); c.commit(d.label + ' verified'); if (i < k.docs.length - 1) c.openDrawer('kycDoc', ref + '|' + (i + 1)); }, 4, 'kyc'));

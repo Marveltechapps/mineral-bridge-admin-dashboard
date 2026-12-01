@@ -1,4 +1,5 @@
-import { useEffect, useState, type ChangeEvent } from 'react';
+import { useEffect, useState, type ChangeEvent, type MouseEvent } from 'react';
+import { openPrivateAdminFile, useSecureObjectUrl } from '../../../lib/secureFile';
 import { sx } from '../../../lib/sx';
 import type { DrawerItemVM, DrawerVM, InputVM } from '../../../types/console';
 import { ActionButtons } from './ActionButton';
@@ -10,22 +11,32 @@ function phLabel(ph: string) {
   return ph;
 }
 
+function openSecure(event: MouseEvent, src: string) {
+  event.preventDefault();
+  event.stopPropagation();
+  void openPrivateAdminFile(src).catch(() => undefined);
+}
+
 function Thumb({ src }: { src: string }) {
+  const secure = useSecureObjectUrl(src);
   const [broken, setBroken] = useState(false);
-  if (!src || broken) return <span className={styles.thumbPh}>File unavailable</span>;
+  if (!src || broken || secure.failed) return <span className={styles.thumbPh}>File unavailable</span>;
+  if (!secure.url) return <span className={styles.thumbPh}>Loading</span>;
   return (
-    <a href={src} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} aria-label="View full size">
-      <img src={src} alt="" className={styles.thumb} onError={() => setBroken(true)} />
+    <a href={secure.url} target="_blank" rel="noopener noreferrer" onClick={(e) => openSecure(e, src)} aria-label="View full size">
+      <img src={secure.url} alt="" className={styles.thumb} onError={() => setBroken(true)} />
     </a>
   );
 }
 
 function PreviewImage({ src }: { src: string }) {
+  const secure = useSecureObjectUrl(src);
   const [broken, setBroken] = useState(false);
-  if (!src || broken) return <div className={styles.placeholder}>File unavailable</div>;
+  if (!src || broken || secure.failed) return <div className={styles.placeholder}>File unavailable</div>;
+  if (!secure.url) return <div className={styles.placeholder}>Loading</div>;
   return (
-    <a href={src} target="_blank" rel="noopener noreferrer" className={styles.previewLink} aria-label="View full size">
-      <img src={src} alt="" className={styles.previewImg} onError={() => setBroken(true)} />
+    <a href={secure.url} target="_blank" rel="noopener noreferrer" className={styles.previewLink} aria-label="View full size" onClick={(e) => openSecure(e, src)}>
+      <img src={secure.url} alt="" className={styles.previewImg} onError={() => setBroken(true)} />
     </a>
   );
 }

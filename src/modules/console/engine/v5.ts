@@ -2,6 +2,7 @@
 // Ported from the design file mb-admin-v5.js. Behaviour and styles are kept as designed.
 import { MBA, MBV } from './registry';
 import { kycDocPreview } from './kycDocs';
+import { openPrivateAdminFile } from '../../../lib/secureFile';
 
 const V = MBV, D = V.D, A = MBA;
 const now = () => Date.now();
@@ -193,7 +194,7 @@ V.downloadReport = (c?: any, o?: any) => {
       return;
     }
     if (o.sgs.fileId) {
-      window.open('/v2/admin/files/' + encodeURIComponent(o.sgs.fileId) + '/content', '_blank', 'noopener');
+      void openPrivateAdminFile('/v2/admin/files/' + encodeURIComponent(o.sgs.fileId) + '/content');
       V.log(c, 'Sell request', o.id, 'Inspection report opened', '', o.sgs.no);
       return;
     }
@@ -230,7 +231,7 @@ D.sfile = (c?: any, key?: any) => {
   const [oid, ixs] = String(key).split('|'), i = +(ixs as any), db = c.state.db, o = db.orders.find((x?: any) => x.id === oid);
   if (!o) return { title: 'Request removed', sub: '', fields: [], sections: [], inputs: [], actions: [] };
   const fs = sfiles(o), f = fs[i], cu = A.cust(db, o.cust);
-  const acts = [{ label: 'Download', style: V.B[2], go: () => { if (f.url) { window.open(f.url, '_blank', 'noopener'); V.log(c, 'Sell request', o.id, 'Seller file opened', '', f.name); c.commit('Opened ' + f.name); return; } if (f.fileId) { window.open('/v2/admin/files/' + encodeURIComponent(f.fileId) + '/content', '_blank', 'noopener'); V.log(c, 'Sell request', o.id, 'Seller file opened', '', f.name); c.commit('Opened ' + f.name); return; } if (o.live) return c.toast('This file is not available to download'); V.download(f.name, fileBlob(o, f)); V.log(c, 'Sell request', o.id, 'Seller file downloaded', '', f.name); c.commit('Downloaded ' + f.name); } }];
+  const acts = [{ label: 'Download', style: V.B[2], go: () => { if (f.url) { void openPrivateAdminFile(f.url); V.log(c, 'Sell request', o.id, 'Seller file opened', '', f.name); c.commit('Opened ' + f.name); return; } if (f.fileId) { void openPrivateAdminFile('/v2/admin/files/' + encodeURIComponent(f.fileId) + '/content'); V.log(c, 'Sell request', o.id, 'Seller file opened', '', f.name); c.commit('Opened ' + f.name); return; } if (o.live) return c.toast('This file is not available to download'); V.download(f.name, fileBlob(o, f)); V.log(c, 'Sell request', o.id, 'Seller file downloaded', '', f.name); c.commit('Downloaded ' + f.name); } }];
   if (i > 0) acts.push({ label: '‹ Previous', style: V.B[2], go: () => c.openDrawer('sfile', oid + '|' + (i - 1)) });
   if (i < fs.length - 1) acts.push({ label: 'Next ›', style: V.B[2], go: () => c.openDrawer('sfile', oid + '|' + (i + 1)) });
   acts.push(V.act(c, 'Ask seller to re-upload', () => { const r = V.val(c, 'why', ''); if (!r) return c.toast('Say what is wrong with this file'); f.flag = r; o.hist.push({ at: now(), who: V.me(c).name, role: V.me(c).label, text: 'Re-upload requested', note: f.label + ': ' + r }); V.log(c, 'Sell request', o.id, 'Re-upload requested', '', f.name, r); V.tell(c, o.cust, 'Please re-upload ' + f.label, o.id); c.form = {}; c.commit('Re-upload requested from ' + cu.name); }, 2, 'ops'));
