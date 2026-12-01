@@ -102,7 +102,7 @@ export function Drawer({ dw }: { dw: DrawerVM }) {
               {dw.hasPreviewImg && <PreviewImage src={dw.previewSrc} />}
               {dw.hasPreviewPh && <div className={styles.placeholder}>{phLabel(dw.previewPh)}</div>}
               {dw.previewHref && !dw.hasPreviewImg && (
-                <a href={dw.previewHref} target="_blank" rel="noopener noreferrer" className={styles.previewLink} style={{ padding: 12, fontWeight: 700 }}>Open full size</a>
+                <a href={dw.previewHref} target="_blank" rel="noopener noreferrer" className={styles.previewLink} style={{ padding: 12, fontWeight: 700 }} onClick={(e) => openSecure(e, dw.previewHref)}>Open full size</a>
               )}
             </>
           )}
