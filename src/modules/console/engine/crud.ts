@@ -113,6 +113,7 @@ V.newBuy = (c?: any) => {
     save: (v?: any) => {
       const cu = A.cust(db, v.cust), l = A.lot(db, String(v.lot).toUpperCase());
       if (!l) return 'No lot with ID ' + v.lot; if (l.status !== 'listed') return l.id + ' is ' + l.status;
+      if (!(Number(v.qty) > 0)) return 'Enter a quantity greater than zero';
       if (v.qty < l.min || v.qty > l.avail) return 'Quantity must be ' + A.qfmt(l.min, l.unit) + ' to ' + A.qfmt(l.avail, l.unit);
       if (db.live && V.persistBuy) { V.persistBuy(c, { cust: cu, lot: l, qty: v.qty, addr: v.addr, note: v.note }); return; }
       const id = nextNo(db.orders.map((o?: any) => o.id), 'MB-ORD-26-', 10490), t = now(), m = V.me(c);
@@ -126,6 +127,9 @@ V.newSell = (c?: any) => {
   V.form(c, 'newSell', { title: 'New sell request', sub: 'Submitted on behalf of a verified seller. It starts at “Reviewed by operations”.', mode: 'New', perm: 'ops', cta: 'Create request',
     fields: [F('cust', 'Seller (verified only)', sellers[0] && sellers[0][0], 'choice', sellers, 1), F('name', 'Material', '', 'text', null, 1), F('mineral', 'Mineral key (e.g. gold, copper, lithium)', 'gold', 'text', null, 1), F('qty', 'Declared quantity', '', 'num', null, 1), F('unit', 'Unit', 'kg', 'choice', ['g', 'kg', 't', 'ct'], 1), F('form', 'Form', ''), F('grade', 'Grade (seller’s estimate)', ''), F('photos', 'Photos received', db.settings.minPhotos, 'num', null, 1), F('details', 'Details', '', 'area')],
     save: (v?: any) => {
+      if (!(Number(v.qty) > 0)) return 'Enter a quantity greater than zero';
+      if (!String(v.name || '').trim()) return 'Enter the material name';
+      if (!String(v.mineral || '').trim()) return 'Enter the mineral key';
       if (v.photos < db.settings.minPhotos) return 'At least ' + db.settings.minPhotos + ' photos are required';
       if (db.live && V.persistSell) { V.persistSell(c, { cust: A.cust(db, v.cust), mineral: v.mineral, name: v.name, qty: v.qty, unit: v.unit, form: v.form, grade: v.grade, photos: v.photos, details: v.details }); return; }
       const id = nextNo(db.orders.map((o?: any) => o.id), 'MB-SELL-26-', 20400), t = now(), m = V.me(c);

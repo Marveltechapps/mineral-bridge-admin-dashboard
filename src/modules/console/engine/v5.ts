@@ -204,9 +204,11 @@ V.downloadReport = (c?: any, o?: any) => {
 };
 
 // ---------- seller uploads ----------
+const sellFileOk = (f?: any) => f && (String(f.url || '').trim() || String(f.fileId || '').trim());
 const sfiles = (o?: any) => {
   // BUG-011: prefer server-provided files (with url / fileId) over empty placeholders.
-  if (Array.isArray(o.sell.files) && o.sell.files.length) return o.sell.files;
+  const fromSell = Array.isArray(o.sell.files) ? o.sell.files.filter(sellFileOk) : [];
+  if (fromSell.length) return fromSell;
   if (Array.isArray(o.sell.photoFileIds) && o.sell.photoFileIds.length) {
     o.sell.files = o.sell.photoFileIds.map((id: string, i: number) => ({
       kind: 'photo',
@@ -228,7 +230,9 @@ const sfiles = (o?: any) => {
 V.sfiles = sfiles;
 const sellSrc = (f?: any) => {
   if (f?.url) return f.url;
-  if (!f?.fileId || f.availability === 'unavailable') return '';
+  // Always attempt the private content route when a fileId is known. A prior
+  // "unavailable" flag from a HEAD miss must not permanently hide a real S3 object.
+  if (!f?.fileId) return '';
   return '/v2/admin/files/' + encodeURIComponent(f.fileId) + '/content';
 };
 const sellImage = (f?: any) => /^image\//.test(f?.mimeType || '') || /\.(jpe?g|jfif|png|webp|gif)$/i.test(f?.name || '');
@@ -268,7 +272,7 @@ D.customer = (c?: any, id?: any) => {
 };
 
 // ---------- order detail: uploads, inspection edit, negotiation ----------
-const negoOk = (o?: any) => !o.rejected && !A.nextInfo(o).done && ((o.hold && o.hold.t === 'declined') || (!o.hold && ['quote', 'quoteOk'].indexOf(curKey(o)) >= 0));
+const negoOk = (o?: any) => !o.rejected && !A.nextInfo(o).done && ((o.hold && (o.hold.t === 'declined' || o.hold.t === 'expired')) || (!o.hold && ['quote', 'quoteOk'].indexOf(curKey(o)) >= 0));
 V.revise = (c?: any, o?: any, total?: any, note?: any) => {
   const db = c.state.db, q = o.quotes[o.quotes.length - 1], p: any = { by: V.me(c).name, otherLabel: q && q.otherLabel, market: (q && q.market) || '' };
   if (o.kind === 'buy') {
@@ -380,17 +384,48 @@ const stockOf = (db?: any, l?: any) => {
   const inAuction = db.auctions.filter((a?: any) => a.lot === l.id && ['Live', 'Upcoming', 'Paused'].indexOf(V.auSt(a, now())) >= 0).reduce((s?: any, a?: any) => s + a.qty, 0);
   return { reserved, sold, inAuction, onHand: +(l.avail + reserved).toFixed(3), low: l.avail > 0 && l.min && l.avail < l.min * 2, out: l.avail <= 0 };
 };
-V.adjustStock = (c?: any, l?: any) => {
+V.adjustStock = (c?: any, l?: any, prior?: any) => {
   const db = c.state.db;
-  V.form(c, 'adj-' + l.id, { title: 'Adjust stock · ' + l.id, sub: l.name + ' · ' + A.qfmt(l.avail, l.unit) + ' available now', mode: 'Edit', perm: 'catalogue', cta: 'Save adjustment',
-    fields: [F('type', 'Adjustment', 'add', 'choice', [['add', 'Add stock (received into vault)'], ['remove', 'Remove (damaged, lost or sampled)'], ['count', 'Set to a counted amount']], 1), F('qty', 'Quantity (' + l.unit + ')', '', 'num', null, 1), F('note', 'Reason', '', 'area', null, 1)],
+  const correcting = !!(prior && Number.isFinite(prior.delta));
+  const defaultType = correcting ? (prior.delta < 0 ? 'remove' : prior.delta > 0 ? 'add' : 'count') : 'add';
+  const defaultQty = correcting ? Math.abs(Number(prior.delta) || 0) : '';
+  V.form(c, 'adj-' + l.id + (correcting ? '-' + prior.at : ''), { title: (correcting ? 'Correct adjustment · ' : 'Adjust stock · ') + l.id, sub: l.name + ' · ' + A.qfmt(l.avail, l.unit) + ' available now' + (correcting ? ' · reversing ' + (prior.delta > 0 ? '+' : '') + A.qfmt(prior.delta, l.unit) : ''), mode: correcting ? 'Edit' : 'New', perm: 'catalogue', cta: correcting ? 'Save correction' : 'Save adjustment',
+    fields: [F('type', 'Adjustment', defaultType, 'choice', [['add', 'Add stock (received into vault)'], ['remove', 'Remove (damaged, lost or sampled)'], ['count', 'Set to a counted amount']], 1), F('qty', 'Quantity (' + l.unit + ')', defaultQty, 'num', null, 1), F('note', 'Reason', correcting ? String(prior.note || '') : '', 'area', null, 1)],
     save: (x?: any) => {
-      const before = l.avail; let nv = x.type === 'add' ? l.avail + x.qty : x.type === 'remove' ? l.avail - x.qty : x.qty;
-      if (nv < 0) return 'You cannot remove more than the ' + A.qfmt(l.avail, l.unit) + ' available';
-      if (l.live && V.persistStock) { if (!String(x.note || '').trim()) return 'Say why the stock changed'; V.persistStock(c, l, { type: x.type, qty: x.qty, note: String(x.note).trim() }); c.setState({ drawer: null }); return; }
-      nv = +nv.toFixed(3); l.avail = nv; if (nv === 0 && l.status === 'listed') l.status = 'sold out'; if (nv > 0 && l.status === 'sold out') l.status = 'listed';
-      V.moves(db).unshift({ at: now(), lot: l.id, delta: +(nv - before).toFixed(3), type: ({ add: 'Stock added', remove: 'Stock removed', count: 'Count corrected' } as any)[x.type], ref: '', by: V.me(c).name, note: x.note });
-      V.log(c, 'Lot', l.id, 'Stock adjusted', A.qfmt(before, l.unit), A.qfmt(nv, l.unit), x.note);
+      const note = String(x.note || '').trim();
+      if (!note) return 'Say why the stock changed';
+      if (!(Number(x.qty) > 0) && x.type !== 'count') return 'Enter a quantity greater than zero';
+      if (x.type === 'count' && !(Number(x.qty) >= 0)) return 'Enter a counted amount of zero or more';
+      if (note.length < 3) return 'Reason needs at least 3 characters';
+      const before = l.avail;
+      let intended = x.type === 'add' ? l.avail + x.qty : x.type === 'remove' ? l.avail - x.qty : x.qty;
+      if (correcting) {
+        // Reverse the prior delta first so the correction replaces it instead of stacking a duplicate move.
+        const reversed = +(l.avail - Number(prior.delta)).toFixed(6);
+        intended = x.type === 'add' ? reversed + x.qty : x.type === 'remove' ? reversed - x.qty : x.qty;
+      }
+      if (intended < 0) return 'You cannot remove more than the ' + A.qfmt(correcting ? +(l.avail - Number(prior.delta)).toFixed(6) : l.avail, l.unit) + ' available';
+      if (l.live && V.persistStock) {
+        const bodyNote = correcting ? ('Corrected previous adjustment: ' + note) : note;
+        const netDelta = +(intended - before).toFixed(6);
+        if (netDelta === 0) return 'That leaves the stock unchanged';
+        const p = V.persistStock(c, l, correcting
+          ? { type: 'count', qty: intended, note: bodyNote }
+          : { type: x.type, qty: x.qty, note: bodyNote });
+        if (p && typeof p.then === 'function') {
+          void p.then((ok?: any) => { if (ok !== false) c.setState({ drawer: null }); });
+          return;
+        }
+        c.setState({ drawer: null });
+        return;
+      }
+      const nv = +intended.toFixed(3); l.avail = nv; if (nv === 0 && l.status === 'listed') l.status = 'sold out'; if (nv > 0 && l.status === 'sold out') l.status = 'listed';
+      if (correcting) {
+        const ix = V.moves(db).findIndex((m?: any) => m === prior || (m.lot === prior.lot && m.at === prior.at && m.delta === prior.delta));
+        if (ix >= 0) V.moves(db).splice(ix, 1);
+      }
+      V.moves(db).unshift({ at: now(), lot: l.id, delta: +(nv - before).toFixed(3), type: correcting ? 'Count corrected' : ({ add: 'Stock added', remove: 'Stock removed', count: 'Count corrected' } as any)[x.type], ref: '', by: V.me(c).name, note: correcting ? ('Corrected previous adjustment: ' + note) : note });
+      V.log(c, 'Lot', l.id, correcting ? 'Stock correction' : 'Stock adjusted', A.qfmt(before, l.unit), A.qfmt(nv, l.unit), note);
       c.setState({ drawer: null }); c.commit(l.id + ' now ' + A.qfmt(nv, l.unit));
     } });
 };
@@ -399,7 +434,7 @@ D.stock = (c?: any, id?: any) => {
   const open = db.orders.filter((o?: any) => o.kind === 'buy' && o.stage > 1 && !o.rejected && !A.nextInfo(o).done && o.items.some((x?: any) => x.lot === id));
   return { title: l.name, sub: l.id + ' · ' + l.origin, pill: s.out ? 'out of stock' : s.low ? 'low stock' : 'in stock', pillStyle: V.pill(s.out ? 'err' : s.low ? 'warn' : 'ok'),
     fields: [kv('On hand in vault', A.qfmt(s.onHand, l.unit)), kv('Reserved for open orders', A.qfmt(s.reserved, l.unit)), kv('In live or upcoming auctions', A.qfmt(s.inAuction, l.unit)), kv('Available to sell', A.qfmt(l.avail, l.unit)), kv('Sold to date', A.qfmt(s.sold, l.unit)), kv('Minimum order', A.qfmt(l.min, l.unit)), kv('Catalogue status', l.status)],
-    sections: [{ title: 'Reserved by', items: open.map((o?: any) => ({ t: o.id, s: A.cname(A.cust(db, o.cust)) + ' · ' + A.nextInfo(o).label, r: A.qfmt(o.items.find((x?: any) => x.lot === id).qty, l.unit), go: () => c.openOrder(o.id) })) }, { title: 'Movements · ' + mv.length, items: mv.slice(0, 30).map((m?: any) => ({ t: m.type + ' · ' + (m.delta > 0 ? '+' : '') + A.qfmt(m.delta, l.unit), s: A.fmt(m.at) + ' · ' + m.by + (m.ref ? ' · ' + m.ref : '') + (m.note ? ' · ' + m.note : ''), go: m.ref && db.orders.some((o?: any) => o.id === m.ref) ? () => c.openOrder(m.ref) : null })) }],
+    sections: [{ title: 'Reserved by', items: open.map((o?: any) => ({ t: o.id, s: A.cname(A.cust(db, o.cust)) + ' · ' + A.nextInfo(o).label, r: A.qfmt(o.items.find((x?: any) => x.lot === id).qty, l.unit), go: () => c.openOrder(o.id) })) }, { title: 'Movements · ' + mv.length, items: mv.slice(0, 30).map((m?: any) => ({ t: m.type + ' · ' + (m.delta > 0 ? '+' : '') + A.qfmt(m.delta, l.unit), s: A.fmt(m.at) + ' · ' + m.by + (m.ref ? ' · ' + m.ref : '') + (m.note ? ' · ' + m.note : ''), go: m.ref && db.orders.some((o?: any) => o.id === m.ref) ? () => c.openOrder(m.ref) : () => V.can(c, 'catalogue') ? V.adjustStock(c, l, m) : c.toast('Needs Catalogue manager'), btns: [{ label: 'Edit', go: () => V.can(c, 'catalogue') ? V.adjustStock(c, l, m) : c.toast('Needs Catalogue manager') }] })) }],
     inputs: [], actions: [V.act(c, 'Adjust stock', () => V.adjustStock(c, l), 1, 'catalogue'), { label: 'Open lot', style: V.B[2], go: () => c.openDrawer('lot', id) }] };
 };
 

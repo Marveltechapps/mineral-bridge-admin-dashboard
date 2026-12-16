@@ -54,7 +54,7 @@ V.page = (c?: any) => {
     const wc = live.filter((o?: any) => !M.nextInfo(o).mb).sort((a?: any, b?: any) => a.sAt - b.sAt).slice(0, 6);
     const closing = db.auctions.filter((a?: any) => auSt(a, now) === 'Live').sort((a?: any, b?: any) => a.closes - b.closes);
     out.minis = [
-      { title: 'Waiting on customers', items: wc.map((o?: any) => ({ t: o.id, s: M.nextInfo(o).label + ' · ' + M.ago(now - o.sAt), btn: 'Remind', go: () => c.openOrder(o.id), act: () => { V.tell(c, o.cust, 'Reminder: ' + M.nextInfo(o).label, o.id); V.log(c, 'Order', o.id, 'Reminder sent'); c.commit('Reminder sent to ' + cu(o.cust).name); } })) },
+      { title: 'Waiting on customers', items: wc.map((o?: any) => ({ t: o.id, s: M.nextInfo(o).label + ' · ' + M.ago(now - o.sAt), btn: 'Remind', go: () => c.openOrder(o.id), act: () => { V.remindCustomer(c, o, 'Reminder: ' + M.nextInfo(o).label, { kind: 'Order', note: M.nextInfo(o).label }); } })) },
       { title: 'Live auctions', items: closing.map((a?: any) => { const lot = lotBits(db, a), tb = top(a); return { t: a.id + ' · ' + lot.name, s: (tb ? money(tb.amt) + ' · ' + bidCount(a) + ' bids' : 'No bids') + ' · closes in ' + M.left(a.closes - now), btn: 'Open', go: () => c.openDrawer('auction', a.id), act: () => c.openDrawer('auction', a.id) }; }) }
     ];
     out.hasMinis = true;

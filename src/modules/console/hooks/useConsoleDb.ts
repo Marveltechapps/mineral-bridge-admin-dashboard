@@ -17,8 +17,10 @@ export function useConsoleDb() {
     refetchOnWindowFocus: true,
     refetchInterval: (query) => {
       const db = query.state.data as { live?: boolean } | undefined;
-      return db?.live ? 15_000 : false;
+      // 30s keeps the console fresh without saturating the admin API / S3 readiness checks.
+      return db?.live ? 30_000 : false;
     },
+    // Pause polling while the tab is hidden; focus refetch still picks up changes.
     refetchIntervalInBackground: false,
     structuralSharing: false,
   });

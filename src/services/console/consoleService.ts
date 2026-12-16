@@ -89,6 +89,13 @@ function hydrateSellReports<T extends ConsoleDb>(db: T): T {
       liveDoc: Boolean(cert?.no),
     };
   }
+  for (const order of orders) {
+    const inv = order.invoice as { no?: string } | undefined;
+    if (inv?.no) continue;
+    const doc = docs.find((row) => row && row.status === 'issued' && row.eid === order.id && /invoice/i.test(String(row.type || '')));
+    if (!doc) continue;
+    order.invoice = Object.assign(order.invoice || {}, { no: String(doc.no || ''), at: doc.at || order.sAt });
+  }
   return db;
 }
 
@@ -123,14 +130,26 @@ export async function getConsoleDb(): Promise<ConsoleDb> {
       joined.lots.push(...(page.joinedLots || []));
     };
     takeJoined(first);
-    for (let page = 2; page <= pages; page += 1) {
-      const next = await adminApi.get<ConsoleDb & { joinedCustomers?: unknown[]; joinedOrders?: unknown[]; joinedLots?: unknown[] }>(`console?page=${page}&pageSize=${size}`);
+    const mergePage = (next: ConsoleDb & { joinedCustomers?: unknown[]; joinedOrders?: unknown[]; joinedLots?: unknown[] }) => {
       takeJoined(next);
       for (const key of LIST_KEYS) {
         const prev = Array.isArray(db[key]) ? db[key] as unknown[] : [];
         const more = Array.isArray(next[key]) ? next[key] as unknown[] : [];
         db[key] = [...prev, ...more];
       }
+    };
+    // Fetch remaining pages in small parallel batches instead of one-by-one.
+    const pageNums = Array.from({ length: Math.max(0, pages - 1) }, (_, i) => i + 2);
+    const concurrency = 3;
+    for (let i = 0; i < pageNums.length; i += concurrency) {
+      const batch = await Promise.all(
+        pageNums.slice(i, i + concurrency).map((page) =>
+          adminApi.get<ConsoleDb & { joinedCustomers?: unknown[]; joinedOrders?: unknown[]; joinedLots?: unknown[] }>(
+            `console?page=${page}&pageSize=${size}`,
+          ),
+        ),
+      );
+      batch.forEach(mergePage);
     }
     db.customers = appendMissing(db.customers, joined.customers) as ConsoleDb['customers'];
     db.orders = appendMissing(db.orders, joined.orders) as ConsoleDb['orders'];

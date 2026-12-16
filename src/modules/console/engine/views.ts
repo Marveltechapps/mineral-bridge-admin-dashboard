@@ -14,6 +14,7 @@ V.NAV = consoleNavigation.map(g => [g.label, g.items.map(i => [i.key, i.label, i
 V.TITLES = Object.fromEntries(Object.entries(consoleTitles).map(([k, t]) => [k, [t[0], t[1]]]));
 const ICONS: any = {
   grid: [['rect', 3, 3, 7, 7], ['rect', 14, 3, 7, 7], ['rect', 14, 14, 7, 7], ['rect', 3, 14, 7, 7]],
+  orders: [['path', 'M9 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2h-4'], ['path', 'M9 3h6v4H9z'], ['path', 'M8 12h8'], ['path', 'M8 16h5']],
   cart: [['path', 'M6 6h15l-1.5 9h-12z'], ['path', 'M6 6L5 3H2'], ['circle', 9, 20, 1.5], ['circle', 18, 20, 1.5]],
   box: [['path', 'M21 8v8l-9 5-9-5V8l9-5z'], ['path', 'M3.3 7.5L12 12.5l8.7-5'], ['path', 'M12 22V12.5']],
   gavel: [['path', 'M14 11l-8.5 8.5a2.1 2.1 0 0 1-3-3L11 8'], ['path', 'M12 6l6 6'], ['path', 'M9 3l12 12'], ['path', 'M14 21h7']],
@@ -21,12 +22,14 @@ const ICONS: any = {
   chat: [['path', 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z']],
   bell: [['path', 'M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9'], ['path', 'M13.7 21a2 2 0 0 1-3.4 0']],
   layers: [['path', 'M12 2l10 5-10 5L2 7z'], ['path', 'M2 17l10 5 10-5'], ['path', 'M2 12l10 5 10-5']],
+  vault: [['path', 'M21 8v8a2 2 0 0 1-1 1.73l-7 4a2 2 0 0 1-2 0l-7-4A2 2 0 0 1 3 16V8a2 2 0 0 1 1-1.73l7-4a2 2 0 0 1 2 0l7 4A2 2 0 0 1 21 8z'], ['path', 'M3.3 7L12 12l8.7-5'], ['path', 'M12 22V12']],
   shield: [['path', 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z'], ['path', 'M9 11.5l2.2 2.2L15.5 9.5']],
   truck: [['path', 'M1 4h14v12H1z'], ['path', 'M15 8h4l4 4v4h-8z'], ['circle', 5.5, 18.5, 2.2], ['circle', 18.5, 18.5, 2.2]],
   card: [['rect', 2, 5, 20, 14], ['path', 'M2 10h20']],
   undo: [['path', 'M9 14L4 9l5-5'], ['path', 'M4 9h11a5 5 0 0 1 0 10h-3']],
   doc: [['path', 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'], ['path', 'M14 2v6h6']],
   list: [['path', 'M8 6h13'], ['path', 'M8 12h13'], ['path', 'M8 18h13'], ['path', 'M3 6h.01'], ['path', 'M3 12h.01'], ['path', 'M3 18h.01']],
+  clock: [['circle', 12, 12, 9], ['path', 'M12 7v5l3 2']],
   sliders: [['path', 'M4 21v-7'], ['path', 'M4 10V3'], ['path', 'M12 21v-9'], ['path', 'M12 8V3'], ['path', 'M20 21v-5'], ['path', 'M20 12V3'], ['path', 'M1 14h6'], ['path', 'M9 8h6'], ['path', 'M17 16h6']],
   search: [['circle', 11, 11, 8], ['path', 'M21 21l-4.3-4.3']],
   sun: [['circle', 12, 12, 4], ['path', 'M12 2v2'], ['path', 'M12 20v2'], ['path', 'M4.9 4.9l1.4 1.4'], ['path', 'M17.7 17.7l1.4 1.4'], ['path', 'M2 12h2'], ['path', 'M20 12h2'], ['path', 'M4.9 19.1l1.4-1.4'], ['path', 'M17.7 6.3l1.4-1.4']],
@@ -47,6 +50,12 @@ V.can = (c?: any, p?: any) => { const k = V.me(c).key; return k === 'super' || (
 V.roleLabel = (key?: any) => (MBA.ROLES.find((r?: any) => r[0] === key) || [])[1] || '';
 V.log = (c?: any, entity?: any, eid?: any, action?: any, before?: any, after?: any, note?: any) => { const m = V.me(c); c.state.db.audit.unshift({ at: Date.now(), actor: m.name, role: m.label, entity, eid, action, before: before == null ? '' : String(before), after: after == null ? '' : String(after), note: note || '', ip: '102.89.34.12' }); };
 V.tell = (c?: any, custId?: any, event?: any, ref?: any) => { const cu = MBA.cust(c.state.db, custId); ['email', 'sms', 'whatsapp', 'push'].forEach(ch => { if (cu.prefs && cu.prefs[ch]) c.state.db.deliveries.unshift({ at: Date.now(), cust: custId, event, ref, channel: ch, status: 'sent' }); }); };
+V.remindCustomer = (c?: any, o?: any, msg?: any, log?: any) => {
+  const db = c.state.db, cu = MBA.cust(db, o.cust), kind = (log && log.kind) || (o.kind === 'buy' ? 'Order' : 'Sell request');
+  const done = () => { V.log(c, kind, o.id, 'Reminder sent', '', '', (log && log.note) || ''); c.commit('Reminder sent to ' + cu.name); };
+  if (db.live && V.persistNotification) { void V.persistNotification(c, cu, { msg, ref: o.id, remind: true }).then(done); return; }
+  V.tell(c, o.cust, msg, o.id); done();
+};
 V.val = (c?: any, k?: any, d?: any) => (c.form[k] != null && String(c.form[k]).trim() !== '' ? c.form[k] : d);
 V.inp = (c?: any, k?: any, label?: any, d?: any, area?: any) => ({
   label,

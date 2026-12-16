@@ -50,6 +50,7 @@ const BUY_PH = ['Order review', 'Price quotation', 'E-contract', 'Payment', 'Log
 const SELL_PH = ['Submission & review', 'Price negotiation', 'E-contract', 'Seller confirmation form', 'Third-party inspection', 'Payment', 'Transportation', 'Received & completed'];
 const HOLDS = {
   declined: { label: 'Quotation declined', owner: 'mb', role: 'trading' },
+  expired: { label: 'Quotation expired', owner: 'mb', role: 'trading' },
   discrepancy: { label: 'Delivery discrepancy', owner: 'mb', role: 'ops' },
   refund: { label: 'Refund requested', owner: 'mb', role: 'finance' },
   changes: { label: 'Changes requested', owner: 'cust', role: null },

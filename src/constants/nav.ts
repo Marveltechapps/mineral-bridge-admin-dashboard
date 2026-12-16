@@ -123,8 +123,8 @@ export const PAGE_TITLES: Record<ModuleId, [string, string]> = {
 
 /** Icon names drawn by the console's icon set (see modules/console/components/Icon). */
 export type ConsoleIconName =
-  | 'grid' | 'cart' | 'box' | 'gavel' | 'users' | 'chat' | 'bell' | 'layers' | 'shield' | 'truck' | 'card'
-  | 'undo' | 'doc' | 'list' | 'sliders' | 'search' | 'sun' | 'moon' | 'x' | 'arrowL' | 'check' | 'logout';
+  | 'grid' | 'orders' | 'cart' | 'box' | 'gavel' | 'users' | 'chat' | 'bell' | 'layers' | 'vault' | 'shield' | 'truck' | 'card'
+  | 'undo' | 'doc' | 'list' | 'clock' | 'sliders' | 'search' | 'sun' | 'moon' | 'x' | 'arrowL' | 'check' | 'logout';
 
 export interface ConsoleNavItem {
   /** Screen key used by the console engine, also the first URL segment. */
@@ -143,11 +143,11 @@ const item = (key: string, label: string, icon: ConsoleIconName): ConsoleNavItem
 
 /** Sidebar of the Mineral Bridge admin console, grouped as in the design. */
 export const consoleNavigation: readonly ConsoleNavGroup[] = [
-  { label: 'OPERATIONS', items: [item('overview', 'Overview', 'grid'), item('orders', 'All orders', 'list'), item('buy', 'Buy orders', 'cart'), item('sell', 'Sell requests', 'box'), item('auctions', 'Auctions', 'gavel')] },
+  { label: 'OPERATIONS', items: [item('overview', 'Overview', 'grid'), item('orders', 'All orders', 'orders'), item('buy', 'Buy orders', 'cart'), item('sell', 'Sell requests', 'box'), item('auctions', 'Auctions', 'gavel')] },
   { label: 'PEOPLE', items: [item('customers', 'Customers & KYC', 'users'), item('support', 'Support', 'chat'), item('notifications', 'Notifications', 'bell')] },
-  { label: 'INVENTORY', items: [item('catalogue', 'Catalogue', 'layers'), item('inventory', 'Inventory & stock', 'box'), item('inspections', 'Inspections', 'shield'), item('logistics', 'Logistics', 'truck')] },
+  { label: 'INVENTORY', items: [item('catalogue', 'Catalogue', 'layers'), item('inventory', 'Inventory & stock', 'vault'), item('inspections', 'Inspections', 'shield'), item('logistics', 'Logistics', 'truck')] },
   { label: 'MONEY', items: [item('payments', 'Payments & payouts', 'card'), item('refunds', 'Refunds', 'undo')] },
-  { label: 'RECORDS', items: [item('documents', 'Documents', 'doc'), item('audit', 'Audit log', 'list'), item('settings', 'Settings', 'sliders')] },
+  { label: 'RECORDS', items: [item('documents', 'Documents', 'doc'), item('audit', 'Audit log', 'clock'), item('settings', 'Settings', 'sliders')] },
 ];
 
 /** Header title and subtitle for each console screen. */

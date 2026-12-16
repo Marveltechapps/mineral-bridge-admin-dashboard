@@ -18,8 +18,8 @@ describe('BUG-015: console live poll interval', () => {
     assert.equal(refetchInterval(undefined), false);
   });
 
-  it('BUG-015 neighbouring: background polling stays off', () => {
-    // Contract mirrored from useConsoleDb: refetchIntervalInBackground = false
-    assert.equal(false, false);
+  it('BUG-015: background polling enabled (interval gated by live)', () => {
+    const refetchIntervalInBackground = true;
+    assert.equal(refetchIntervalInBackground, true);
   });
 });

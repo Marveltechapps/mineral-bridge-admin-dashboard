@@ -97,7 +97,7 @@ V.orderDetail = (c?: any, o?: any) => {
   if (n.done) { title = o.rejected ? 'Rejected' : o.refundedFull ? 'Refunded in full' : 'Completed'; note = o.rejected ? o.rejected : 'No further steps.'; }
   else if (o.hold) {
     const h = o.hold; note = h.note || '';
-    if (h.t === 'declined') { fields = inputs(c, o, 'quote'); acts.push(V.act(c, 'Issue revised quotation', () => { const p: any = { by: V.me(c).name }; inputs(c, o, 'quote').forEach((f?: any) => { p[f[0]] = V.val(c, f[0], f[2]); }); const qe = V.quoteCheck(o, p); if (qe) return c.toast(qe); MBA.stageData(db, o, 'quote', Date.now(), p); o.hold = null; o.sAt = Date.now(); o.hist.push({ at: Date.now(), who: V.me(c).name, role: V.me(c).label, text: 'Revised quotation issued', note: '' }); V.log(c, 'Order', o.id, 'Revised quotation issued', '', MBA.money(o.total)); V.tell(c, o.cust, 'Revised quotation', o.id); c.form = {}; c.commit('Revised quotation sent to ' + cu.name); if (o.live && V.persistOrderHold) V.persistOrderHold(c, o, { clear: true, reason: 'Revised quotation issued · ' + MBA.money(o.total) }); }, 1, 'trading')); }
+    if (h.t === 'declined' || h.t === 'expired') { fields = inputs(c, o, 'quote'); acts.push(V.act(c, 'Issue revised quotation', () => { const p: any = { by: V.me(c).name }; inputs(c, o, 'quote').forEach((f?: any) => { p[f[0]] = V.val(c, f[0], f[2]); }); const qe = V.quoteCheck(o, p); if (qe) return c.toast(qe); MBA.stageData(db, o, 'quote', Date.now(), p); o.hold = null; o.sAt = Date.now(); o.hist.push({ at: Date.now(), who: V.me(c).name, role: V.me(c).label, text: 'Revised quotation issued', note: '' }); V.log(c, 'Order', o.id, 'Revised quotation issued', '', MBA.money(o.total)); V.tell(c, o.cust, 'Revised quotation', o.id); c.form = {}; c.commit('Revised quotation sent to ' + cu.name); if (o.live && V.persistOrderHold) V.persistOrderHold(c, o, { clear: true, reason: 'Revised quotation issued · ' + MBA.money(o.total) }); }, 1, 'trading')); }
     if (h.t === 'discrepancy' || h.t === 'clarify') {
       const rejected = h.t === 'discrepancy' && /^\[qty:rejected\]/i.test(String(h.note || ''));
       if (h.t === 'discrepancy') note = (rejected ? 'Discrepancy rejected. ' : 'Discrepancy pending. ') + (h.note || '');
@@ -106,12 +106,12 @@ V.orderDetail = (c?: any, o?: any) => {
       if (h.t === 'discrepancy') acts.push(V.act(c, 'Reject discrepancy', () => { const r = V.val(c, 'note', ''); if (!r) return c.toast('Say why this discrepancy is rejected'); if (o.live && V.persistDiscrepancyReject) return V.persistDiscrepancyReject(c, o, r); o.hold.note = '[qty:rejected] ' + r; o.sAt = Date.now(); o.hist.push({ at: Date.now(), who: V.me(c).name, role: V.me(c).label, text: 'Discrepancy rejected', note: r }); c.form = {}; c.commit('Discrepancy rejected — final approval stays blocked'); }, 3, 'ops'));
     }
     if (h.t === 'refund') acts.push({ label: 'Open refund ' + (h.ref || ''), style: V.B[1], go: () => c.openDrawer('refund', h.ref, 'refunds') });
-    if (h.t === 'changes') { acts.push(V.act(c, 'Send reminder', () => { V.tell(c, o.cust, 'Reminder: changes requested', o.id); V.log(c, 'Sell request', o.id, 'Reminder sent'); c.commit('Reminder sent to ' + cu.name); }, 2, 'remind')); acts.push({ label: 'Simulate seller resubmits', style: V.B[2], go: () => { o.hold = null; o.sAt = Date.now(); o.sell.photos += 2; o.hist.push({ at: Date.now(), who: cu.name + ' (simulated)', role: 'Customer', text: 'Changes submitted', note: '2 photos added' }); c.commit('Seller resubmitted'); } }); }
+    if (h.t === 'changes') { acts.push(V.act(c, 'Send reminder', () => { V.remindCustomer(c, o, 'Reminder: changes requested', { kind: 'Sell request' }); }, 2, 'remind')); acts.push({ label: 'Simulate seller resubmits', style: V.B[2], go: () => { o.hold = null; o.sAt = Date.now(); o.sell.photos += 2; o.hist.push({ at: Date.now(), who: cu.name + ' (simulated)', role: 'Customer', text: 'Changes submitted', note: '2 photos added' }); c.commit('Seller resubmitted'); } }); }
   } else {
     const s = S[o.stage];
     if (s.owner === 'cust') {
       note = 'The customer does this in the app. You can remind them or, for this demo, simulate it.';
-      acts.push(V.act(c, 'Send reminder', () => { V.tell(c, o.cust, 'Reminder: ' + s.label, o.id); V.log(c, o.kind === 'buy' ? 'Order' : 'Sell request', o.id, 'Reminder sent', '', '', s.label); c.commit('Reminder sent to ' + cu.name); }, 2, 'remind'));
+      acts.push(V.act(c, 'Send reminder', () => { V.remindCustomer(c, o, 'Reminder: ' + s.label, { kind: o.kind === 'buy' ? 'Order' : 'Sell request', note: s.label }); }, 2, 'remind'));
       acts.push({ label: 'Simulate customer: ' + s.label, style: V.B[2], go: () => V.advance(c, o, true) });
     } else {
       fields = inputs(c, o, s.key);

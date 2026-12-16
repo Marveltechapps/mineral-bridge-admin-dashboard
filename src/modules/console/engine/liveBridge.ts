@@ -816,9 +816,10 @@ V.persistInvite = (c: any, input: { name: string; email: string; roleKey: string
 };
 
 V.persistInvoice = (c: any, order: { id: string }, rate: number) => {
-  if (!c?.state?.db?.live) return;
-  void adminApi.post(`/orders/${encodeURIComponent(order.id)}/invoice`, { rate })
-    .then(() => reload(c)).catch((err) => fail(c, err));
+  if (!c?.state?.db?.live) return Promise.resolve();
+  return adminApi.post(`/orders/${encodeURIComponent(order.id)}/invoice`, { rate })
+    .then(() => reload(c))
+    .catch((err) => { fail(c, err); return Promise.reject(err); });
 };
 
 // ---------- orders created by an operator ----------
@@ -829,6 +830,8 @@ V.persistBuy = (c: any, input: { cust: any; lot: any; qty: number; addr?: string
   const { cust, lot } = input;
   if (!cust?.userId) return c.toast('Choose a buyer from the customer list');
   if (!lot?.id) return c.toast('Choose a lot');
+  const qty = Number(input.qty);
+  if (!(qty > 0)) return c.toast('Enter a quantity greater than zero');
   if (!ORDER_QTY_UNITS.includes(lot.unit)) return c.toast('This lot uses a unit that orders do not accept');
   const addr = String(input.addr || '').trim();
   const org = String(cust.business || cust.name || '').trim();
@@ -836,7 +839,7 @@ V.persistBuy = (c: any, input: { cust: any; lot: any; qty: number; addr?: string
   void adminApi.post<{ reference: string }>('/orders', {
     customerId: cust.userId,
     kind: 'buy',
-    items: [{ productRef: lot.id, qty: { value: Number(input.qty), unit: lot.unit } }],
+    items: [{ productRef: lot.id, qty: { value: qty, unit: lot.unit } }],
     delivery: {
       org,
       street: addr || org,
@@ -859,6 +862,12 @@ V.persistSell = (c: any, input: {
 }) => {
   if (!c?.state?.db?.live) return;
   if (!input.cust?.userId) return c.toast('Choose a seller from the customer list');
+  const qty = Number(input.qty);
+  const minPhotos = Number(c?.state?.db?.settings?.minPhotos) || 0;
+  if (!(qty > 0)) return c.toast('Enter a quantity greater than zero');
+  if (!String(input.name || '').trim()) return c.toast('Enter the material name');
+  if (!String(input.mineral || '').trim()) return c.toast('Enter the mineral key');
+  if (Number(input.photos) < minPhotos) return c.toast('At least ' + minPhotos + ' photos are required');
   if (!ORDER_QTY_UNITS.includes(input.unit)) return c.toast('Choose g, kg, t, or ct');
   void adminApi.post<{ reference: string }>('/orders', {
     customerId: input.cust.userId,
@@ -866,7 +875,7 @@ V.persistSell = (c: any, input: {
     sell: {
       mineral: String(input.mineral || '').trim().toLowerCase(),
       name: String(input.name || '').trim(),
-      qty: { value: Number(input.qty), unit: input.unit },
+      qty: { value: qty, unit: input.unit },
       grade: String(input.grade || '').trim(),
       form: String(input.form || '').trim(),
       details: String(input.details || '').trim() || 'Entered by Mineral Bridge.',
@@ -1080,17 +1089,21 @@ V.persistSupportDelete = (c: any, thread: any, reason?: string) => {
   }).catch((err) => fail(c, err));
 };
 
-V.persistNotification = (c: any, customer: any, input: { msg: string; ref?: string; ch?: string }) => {
-  if (!customer?.userId || !c?.state?.db?.live) return c.toast('Choose a customer from the customer list');
-  void adminApi.post<{ channels: string[] }>('/notifications', {
+V.persistNotification = (c: any, customer: any, input: { msg: string; ref?: string; ch?: string; remind?: boolean }) => {
+  if (!customer?.userId || !c?.state?.db?.live) {
+    if (!input.remind) c.toast('Choose a customer from the customer list');
+    return Promise.reject(new Error('no_customer'));
+  }
+  const send = adminApi.post<{ channels: string[] }>('/notifications', {
     customerId: customer.userId,
     message: input.msg,
     channel: input.ch || 'all',
     ref: input.ref || undefined,
-  }).then((res) => {
+  }).then((res) => reload(c).then(() => res));
+  if (input.remind) return send.catch((err) => { fail(c, err); return Promise.reject(err); });
+  void send.then((res) => {
     c.setState({ drawer: null });
     c.commit('Sent to ' + customer.name + ' by ' + (res.channels || []).join(', '));
-    return reload(c);
   }).catch((err) => fail(c, err));
 };
 // ---------- catalogue hierarchy ----------
@@ -1206,18 +1219,28 @@ V.downloadLotFile = (c: any, lot: any, doc: any) => {
 };
 
 // ---------- stock ----------
-/** Stock adjustment with a reason. `type`: add | remove | count. `qty` is in the lot's own unit. */
+/** Stock adjustment with a reason. `type`: add | remove | count. `qty` is in the lot's own unit. Returns a promise that resolves false on failure. */
 V.persistStock = (c: any, lot: any, input: { type: 'add' | 'remove' | 'count'; qty: number; note: string }) => {
-  if (!lot?.live || !c?.state?.db?.live) return;
+  if (!lot?.live || !c?.state?.db?.live) return Promise.resolve(false);
   const unit = lotApiUnit(lot.unit);
-  if (!unit) return c.toast('Live lots use units g, kg, or t only');
+  if (!unit) { c.toast('Live lots use units g, kg, or t only'); return Promise.resolve(false); }
   const perUnit = unit === 'kg' ? 1000 : unit === 't' ? 1_000_000 : 1;
   const qty = Number(input.qty);
   const body = input.type === 'count'
     ? { avail: qty, unit, reason: input.note, kind: 'count' }
     : { deltaGrams: Math.round(qty * perUnit) * (input.type === 'remove' ? -1 : 1), reason: input.note, kind: input.type };
-  void adminApi.post(`/catalogue/lots/${encodeURIComponent(lot.id)}/stock`, body)
-    .then(() => reload(c)).catch((err) => fail(c, err));
+  if (input.type !== 'count' && !(body as { deltaGrams?: number }).deltaGrams) {
+    c.toast('That leaves the stock unchanged');
+    return Promise.resolve(false);
+  }
+  return adminApi.post(`/catalogue/lots/${encodeURIComponent(lot.id)}/stock`, body)
+    .then((res: any) => {
+      const avail = res?.avail;
+      if (typeof avail === 'number' && Number.isFinite(avail)) lot.avail = avail;
+      c.commit(lot.id + ' now ' + (typeof avail === 'number' ? avail + ' ' + (res?.unit || unit) : 'updated'));
+      return reload(c).then(() => true);
+    })
+    .catch((err) => { fail(c, err); return false; });
 };
 
 // ---------- order delete (soft: the order is cancelled and hidden, never destroyed) ----------
