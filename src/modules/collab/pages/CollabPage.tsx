@@ -95,8 +95,8 @@ function NegotiationPanel({ n }: { n: Negotiation }) {
                     title: `Mediate ${n.id}`,
                     sub: `${n.miner} and ${n.trader} · ${n.goods}`,
                     fields: [
-                      { label: 'SUGGESTED PRICE', value: `$${Math.round((n.ask + n.offer) / 2).toLocaleString('en-US')}`, hint: 'Midpoint of current ask and offer' },
-                      { label: 'VALID FOR', value: '48 hours' },
+                      { label: 'SUGGESTED PRICE', value: `$${Math.round((n.ask + n.offer) / 2).toLocaleString('en-US')}`, hint: 'Midpoint of current ask and offer', req: true },
+                      { label: 'VALID FOR', value: '48 hours', req: true },
                       { label: 'NOTE TO BOTH PARTIES', kind: 'area' },
                     ],
                     cta: 'Send mediated offer',

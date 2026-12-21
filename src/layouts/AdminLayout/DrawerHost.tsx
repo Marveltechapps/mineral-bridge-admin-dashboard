@@ -22,6 +22,13 @@ export function DrawerHost() {
 
   const finish = async (draft: boolean) => {
     if (pending) return;
+    if (!draft) {
+      const missing = drawer.fields.find((f) => f.req && !(values.current[f.label] ?? f.value ?? '').trim());
+      if (missing) {
+        setError(missing.label + ' is required');
+        return;
+      }
+    }
     if (drawer.onSubmit) {
       setPending(true);
       setError(null);
@@ -74,12 +81,12 @@ export function DrawerHost() {
           return (
             <label key={f.label} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <Text size={11} weight={800} ls={0.7} tone="ink2">
-                {f.label}
+                {f.label}{f.req ? ' *' : ''}
               </Text>
               {f.kind === 'area' ? (
-                <TextArea rows={4} defaultValue={f.value || ''} placeholder={hint} fs={13} fw={500} onChange={(event) => { values.current[f.label] = event.target.value; }} />
+                <TextArea rows={4} defaultValue={f.value || ''} placeholder={hint} fs={13} fw={500} required={!!f.req} aria-required={f.req ? true : undefined} onChange={(event) => { values.current[f.label] = event.target.value; }} />
               ) : (
-                <Input h={44} r={12} px={14} fs={13.5} defaultValue={f.value || ''} placeholder={hint} onChange={(event) => { values.current[f.label] = event.target.value; }} />
+                <Input h={44} r={12} px={14} fs={13.5} defaultValue={f.value || ''} placeholder={hint} required={!!f.req} aria-required={f.req ? true : undefined} onChange={(event) => { values.current[f.label] = event.target.value; }} />
               )}
               <Text size={10.5} weight={600} tone="ink3">
                 {hint}

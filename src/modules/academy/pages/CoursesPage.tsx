@@ -78,7 +78,7 @@ export default function CoursesPage() {
                             consoleActions.openDrawer({
                               title: c.title,
                               sub: `${g.category} · ${c.lessons} lessons · ${c.status}`,
-                              fields: [{ label: 'COURSE TITLE', value: c.title }, { label: 'CATEGORY', value: g.category }, { label: 'STATUS', value: c.status }, { label: 'SUMMARY', kind: 'area' }],
+                              fields: [{ label: 'COURSE TITLE', value: c.title, req: true }, { label: 'CATEGORY', value: g.category, req: true }, { label: 'STATUS', value: c.status, req: true }, { label: 'SUMMARY', kind: 'area' }],
                               cta: 'Save course',
                               done: `“${c.title}” updated`,
                               draft: 'Changes saved as a draft',
@@ -99,7 +99,7 @@ export default function CoursesPage() {
                             consoleActions.openDrawer({
                               title: 'Add lesson',
                               sub: `Adding to “${c.title}” in ${g.category}.`,
-                              fields: [{ label: 'LESSON TITLE' }, { label: 'POSITION', value: 'End of course' }, { label: 'MEDIA', value: 'Video + transcript' }, { label: 'LESSON BODY', kind: 'area' }],
+                              fields: [{ label: 'LESSON TITLE', req: true }, { label: 'POSITION', value: 'End of course', req: true }, { label: 'MEDIA', value: 'Video + transcript', req: true }, { label: 'LESSON BODY', kind: 'area', req: true }],
                               cta: 'Add lesson',
                               done: `Lesson added to “${c.title}”`,
                               draft: 'Lesson saved as a draft',

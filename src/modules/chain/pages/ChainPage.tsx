@@ -86,7 +86,7 @@ export default function ChainPage() {
                 consoleActions.openDrawer({
                   title: 'Verify a mineral passport',
                   sub: 'Checks the passport hash against the latest Bitcoin anchor.',
-                  fields: [{ label: 'PASSPORT ID', value: 'MBP-2026-1284' }, { label: 'OR SCAN QR / PASTE HASH' }],
+                  fields: [{ label: 'PASSPORT ID', value: 'MBP-2026-1284', req: true }, { label: 'OR SCAN QR / PASTE HASH' }],
                   cta: 'Verify passport',
                   done: 'MBP-2026-1284 verified — anchored in block 969,412',
                   draft: 'Saved',

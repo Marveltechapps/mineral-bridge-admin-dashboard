@@ -333,9 +333,9 @@ export default function OrderDetailPage() {
                   title: 'Flag exception',
                   sub: `${sel.id} at ${STAGES[sel.idx]}. Flagging pauses the stage clock and notifies compliance.`,
                   fields: [
-                    { label: 'EXCEPTION TYPE', value: 'Quantity variance' },
-                    { label: 'SEVERITY', value: 'Hold order' },
-                    { label: 'WHAT HAPPENED', hint: 'Visible to compliance and the audit log', kind: 'area' },
+                    { label: 'EXCEPTION TYPE', value: 'Quantity variance', req: true },
+                    { label: 'SEVERITY', value: 'Hold order', req: true },
+                    { label: 'WHAT HAPPENED', hint: 'Visible to compliance and the audit log', kind: 'area', req: true },
                   ],
                   cta: 'Flag exception',
                   done: `Exception flagged on ${sel.id} — compliance notified`,
@@ -356,7 +356,7 @@ export default function OrderDetailPage() {
                 consoleActions.openDrawer({
                   title: `Reassign ${sel.id}`,
                   sub: `Currently with ${d.agentName} at ${STAGES[sel.idx]}.`,
-                  fields: [{ label: 'NEW AGENT', hint: 'Search desk and field agents' }, { label: 'REASON', value: 'Workload rebalance' }, { label: 'HANDOVER NOTE', kind: 'area' }],
+                  fields: [{ label: 'NEW AGENT', hint: 'Search desk and field agents', req: true }, { label: 'REASON', value: 'Workload rebalance', req: true }, { label: 'HANDOVER NOTE', kind: 'area' }],
                   cta: 'Reassign order',
                   done: `${sel.id} reassigned`,
                   draft: 'Reassignment saved as a draft',
@@ -377,8 +377,8 @@ export default function OrderDetailPage() {
                   title: `Message ${ex?.contact || sel.party}`,
                   sub: `${sel.id} · ${ex?.phone || ''} · sends by SMS and in-app.`,
                   fields: [
-                    { label: 'SUBJECT', value: `Update on ${sel.id}` },
-                    { label: 'MESSAGE', hint: 'Counterparty sees this in their app', kind: 'area' },
+                    { label: 'SUBJECT', value: `Update on ${sel.id}`, req: true },
+                    { label: 'MESSAGE', hint: 'Counterparty sees this in their app', kind: 'area', req: true },
                   ],
                   cta: 'Send message',
                   done: `Message sent to ${ex?.contact || sel.party}`,

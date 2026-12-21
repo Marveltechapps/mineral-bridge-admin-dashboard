@@ -257,7 +257,7 @@ export default function UserDetailPage() {
                   consoleActions.openDrawer({
                     title: `Message ${su.name}`,
                     sub: `${su.org} · ${su.email}`,
-                    fields: [{ label: 'SUBJECT' }, { label: 'MESSAGE', hint: 'Delivered in-app and by SMS', kind: 'area' }],
+                    fields: [{ label: 'SUBJECT', req: true }, { label: 'MESSAGE', hint: 'Delivered in-app and by SMS', kind: 'area', req: true }],
                     cta: 'Send message',
                     done: `Message sent to ${su.name}`,
                     draft: 'Message saved as a draft',

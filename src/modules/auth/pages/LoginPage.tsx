@@ -188,15 +188,15 @@ export default function LoginPage() {
           )}
           <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <Text size={11} weight={800} ls={0.7} tone="ink2">
-              WORK EMAIL
+              WORK EMAIL *
             </Text>
-            <input ref={emailRef} className={styles.authInput} type="email" autoComplete="username" placeholder="firstname.lastname@mineralbridge.co.ke" />
+            <input ref={emailRef} className={styles.authInput} type="email" autoComplete="username" required placeholder="firstname.lastname@mineralbridge.co.ke" />
           </label>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <Text size={11} weight={800} ls={0.7} tone="ink2">
-              PASSWORD
+              PASSWORD *
             </Text>
-            <input ref={passRef} className={styles.authInput} type="password" autoComplete="current-password" placeholder="Enter your password" />
+            <input ref={passRef} className={styles.authInput} type="password" autoComplete="current-password" required placeholder="Enter your password" />
           </label>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: 9 }}>

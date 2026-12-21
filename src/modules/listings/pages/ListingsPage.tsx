@@ -58,8 +58,8 @@ export default function ListingsPage() {
               title: 'New listing',
               sub: 'Publish a vault lot to the fixed-price Buy catalog.',
               fields: [
-                { label: 'VAULT LOT', hint: 'Search unallocated lots' },
-                { label: 'ASK PRICE', hint: 'Per unit — live sell rate is suggested' },
+                { label: 'VAULT LOT', hint: 'Search unallocated lots', req: true },
+                { label: 'ASK PRICE', hint: 'Per unit — live sell rate is suggested', req: true },
                 { label: 'QUANTITY OFFERED', hint: 'Leave blank to list the full lot' },
                 { label: 'MINIMUM PARCEL', value: '10% of listing' },
                 { label: 'BUYER ACCESS', value: 'All verified' },

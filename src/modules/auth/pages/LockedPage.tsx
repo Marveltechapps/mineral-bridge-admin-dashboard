@@ -52,7 +52,10 @@ export default function LockedPage() {
           </span>
         </div>
         <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <input type="password" className={styles.lockInput} defaultValue="desk-access-2026" placeholder="Password" aria-label="Password" autoComplete="current-password" />
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 6, width: '100%' }}>
+            <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.7px', color: 'rgba(255,255,255,.72)' }}>PASSWORD *</span>
+            <input type="password" className={styles.lockInput} defaultValue="desk-access-2026" placeholder="Password" aria-label="Password" aria-required="true" required autoComplete="current-password" />
+          </label>
           <Button type="submit" variant="gold" h={46} r={14} fs={13.5}>
             Unlock console
           </Button>

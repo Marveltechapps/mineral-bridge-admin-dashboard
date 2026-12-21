@@ -26,6 +26,7 @@ export interface DrawerField {
   value?: string;
   hint?: string;
   kind?: 'text' | 'area';
+  req?: boolean;
 }
 
 export interface DrawerConfig {

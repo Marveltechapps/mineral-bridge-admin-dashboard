@@ -77,7 +77,7 @@ export default function LcPage() {
             consoleActions.openDrawer({
               title: 'Request new LC',
               sub: 'Creates an LC request against an agreed contract. The applicant instructs their bank.',
-              fields: [{ label: 'CONTRACT', hint: 'Search signed contracts' }, { label: 'ISSUING BANK', value: 'KCB Bank Kenya' }, { label: 'AMOUNT' }, { label: 'LATEST SHIPMENT DATE' }, { label: 'EXPIRY DATE' }],
+              fields: [{ label: 'CONTRACT', hint: 'Search signed contracts', req: true }, { label: 'ISSUING BANK', value: 'KCB Bank Kenya', req: true }, { label: 'AMOUNT', req: true }, { label: 'LATEST SHIPMENT DATE', req: true }, { label: 'EXPIRY DATE', req: true }],
               cta: 'Send LC request',
               done: 'LC request sent to applicant',
               draft: 'LC request saved as a draft',

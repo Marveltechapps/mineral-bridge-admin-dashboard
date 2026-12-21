@@ -106,8 +106,8 @@ export default function IntakePage() {
                   title: 'Request documents',
                   sub: `${c.id} · ${c.party}. The seller is notified in-app.`,
                   fields: [
-                    { label: 'DOCUMENTS NEEDED', value: 'Updated export permit' },
-                    { label: 'DEADLINE', value: '19 Sep 2026' },
+                    { label: 'DOCUMENTS NEEDED', value: 'Updated export permit', req: true },
+                    { label: 'DEADLINE', value: '19 Sep 2026', req: true },
                     { label: 'NOTE TO SELLER', kind: 'area' },
                   ],
                   cta: 'Send request',

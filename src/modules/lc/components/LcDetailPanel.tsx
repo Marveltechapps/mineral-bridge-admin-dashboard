@@ -131,9 +131,9 @@ export function LcDetailPanel({ lc, onClose, onOpenOrder }: { lc: LetterOfCredit
                   title: 'Request amendment',
                   sub: `${lc.id} · issued by ${lc.bank}. The applicant is notified to instruct their bank.`,
                   fields: [
-                    { label: 'AMENDMENT TYPE', value: 'Extend expiry date' },
-                    { label: 'NEW VALUE', hint: 'e.g. 28 Oct 2026' },
-                    { label: 'REASON', hint: 'Shared with applicant and issuing bank', kind: 'area' },
+                    { label: 'AMENDMENT TYPE', value: 'Extend expiry date', req: true },
+                    { label: 'NEW VALUE', hint: 'e.g. 28 Oct 2026', req: true },
+                    { label: 'REASON', hint: 'Shared with applicant and issuing bank', kind: 'area', req: true },
                   ],
                   cta: 'Send amendment request',
                   done: `Amendment requested on ${lc.id}`,

@@ -46,6 +46,7 @@ export default function VerifyPage() {
     e?.preventDefault();
     if (!isDemoMode()) {
       const code = codeRef.current?.value ?? '';
+      if (!code.replace(/\s/g, '')) return sessionActions.setError('Enter the verification code.');
       if (!challengeId) return sessionActions.setError('Request a code again');
       const verify = developmentLogin ? verifyDevLogin : verifyStaffOtp;
       void verify(challengeId, code)
@@ -108,9 +109,9 @@ export default function VerifyPage() {
         ) : null}
         <label style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
           <Text size={11} weight={800} ls={0.7} tone="ink2">
-            VERIFICATION CODE
+            VERIFICATION CODE *
           </Text>
-          <input ref={codeRef} className={styles.codeInput} defaultValue={isDemoMode() ? '418 206' : ''} inputMode="numeric" autoComplete="one-time-code" />
+          <input ref={codeRef} className={styles.codeInput} defaultValue={isDemoMode() ? '418 206' : ''} inputMode="numeric" autoComplete="one-time-code" required aria-required="true" />
         </label>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <Text size={11.5} weight={600} tone="ink3">
