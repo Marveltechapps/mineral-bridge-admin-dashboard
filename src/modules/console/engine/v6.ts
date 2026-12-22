@@ -176,7 +176,7 @@ D.invoice = (c?: any, id?: any) => {
   return { title: iv.title + ' · ' + iv.no, sub: (iv.cust.business || iv.cust.name) + ' · ' + iv.cust.country + ' · ' + o.id, pill: iv.status, pillStyle: V.pill(/Paid/.test(iv.status) ? 'ok' : iv.issued ? 'warn' : 'mute'),
     fields: [kv('Issued', iv.at ? A.fmt(iv.at) : 'Not generated yet'), kv('Due', iv.due ? A.date(iv.due) : ''), kv('Subtotal', money(iv.sub)), kv('Tax (' + iv.rate + '%)', money(iv.tax)), kv('Total', money(iv.total)), kv('Payment', o.kind === 'buy' ? (o.pay ? o.pay.method + ' · ' + o.pay.status + (o.pay.ref ? ' · ' + o.pay.ref : '') : 'Not paid yet') : (o.payout ? (o.payout.ref ? 'Released · ' + o.payout.ref : 'Not released') : 'Not approved yet')), kv('Sent to customer', iv.sent ? iv.sent + ' time' + (iv.sent > 1 ? 's' : '') : 'Not sent')],
     sections: [{ title: 'Lines', items: iv.lines.map((l?: any) => ({ t: l.name, s: A.qfmt(l.qty, l.unit) + ' × ' + money(l.unitPrice), r: money(l.amount) })).concat(iv.extras.map((x?: any) => ({ t: x[0], s: 'Entered on the quotation', r: money(x[1]) }))).concat(iv.adj ? [{ t: 'Price adjustment', s: 'Variation after inspection', r: money(iv.adj) }] : []).concat([{ t: 'Tax ' + iv.rate + '%', r: money(iv.tax) }, { t: 'Total', r: money(iv.total) }]) }],
-    inputs: [V.inp(c, 'rate', 'Tax rate (%) — entered by finance', iv.rate)], actions: acts };
+    inputs: [V.inp(c, 'rate', 'Tax rate (%) — entered by finance *', iv.rate)], actions: acts };
 };
 
 // ---------- payments: detail panel with confirm / reject ----------
@@ -196,7 +196,7 @@ D.payment = (c?: any, id?: any) => {
   return { title: 'Payment · ' + o.id, sub: A.cname(cu) + ' · ' + p.method, pill: st, pillStyle: V.pill(p.status === 'confirmed' ? 'ok' : p.status === 'failed' ? 'err' : 'warn'),
     fields: [kv('Amount', money(p.amount)), kv('Method', p.method), kv('Paid', A.fmt(p.at)), kv('Reference', p.ref), kv('Proof', p.proof ? p.proof + ' · ' + (p.bank || '') : p.upi ? p.upi + ' · ' + p.gateway : p.gateway || p.manual || '')].concat(p.btc ? [kv('Bitcoin', p.btc.amount + ' BTC · ' + p.btc.conf + ' of ' + db.settings.btcConfs + ' confirmations'), kv('Transaction', p.btc.txid)] : []).concat([kv('Attempts', p.attempts), kv('Confirmed', p.confirmedAt ? A.fmt(p.confirmedAt) : ''), kv('Order step', A.nextInfo(o).label)]),
     sections: [{ title: 'Earlier failed attempts', items: (p.failed || []).map((f?: any) => ({ t: f.reason, s: f.method + ' · ' + A.fmt(f.at) })) }],
-    inputs: waiting ? [V.inp(c, 'pref', 'Bank or gateway reference', p.ref || 'TRX-' + A.tail(o.id)), V.inp(c, 'why', 'Reason, if rejecting', '', true)] : [], actions: acts };
+    inputs: waiting ? [V.inp(c, 'pref', 'Bank or gateway reference *', p.ref || 'TRX-' + A.tail(o.id)), V.inp(c, 'why', 'Reason, if rejecting *', '', true)] : [], actions: acts };
 };
 
 // ---------- lots: sold out ----------

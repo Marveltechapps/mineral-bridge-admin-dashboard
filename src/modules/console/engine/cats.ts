@@ -36,7 +36,7 @@ D.cat = (c?: any, id?: any) => {
   return { title: k.label, sub: 'Category · ' + k.subs.length + ' subcategories · ' + lotCount + ' lots', pill: k.active ? 'shown in app' : 'hidden', pillStyle: V.pill(k.active ? 'ok' : 'mute'),
     fields: [{ k: 'Key', v: k.id }, { k: 'Lots listed', v: String(listedCount) }],
     sections: [{ title: 'Subcategories · click to edit', items: k.subs.map((s?: any) => { const n = V.counted(db, [s]); return { t: s.label, s: s.id + ' · ' + n + ' lot' + (n === 1 ? '' : 's'), r: s.active ? 'On' : 'Off', pill: true, pillStyle: V.pill(s.active ? 'ok' : 'mute'), go: () => c.openDrawer('sub', s.id) }; }) }],
-    inputs: [V.inp(c, 'label', 'Category name', k.label), V.inp(c, 'sub', 'New subcategory name', '')], actions: acts };
+    inputs: [V.inp(c, 'label', 'Category name *', k.label), V.inp(c, 'sub', 'New subcategory name', '')], actions: acts };
 };
 D.sub = (c?: any, id?: any) => {
   const db = c.state.db, f = V.subOf(db, id);
@@ -50,10 +50,10 @@ D.sub = (c?: any, id?: any) => {
   return { title: s.label, sub: 'Subcategory of ' + k.label, pill: s.active ? 'on' : 'off', pillStyle: V.pill(s.active ? 'ok' : 'mute'),
     fields: [{ k: 'Key', v: s.id }, { k: 'Category', v: k.label }, { k: 'Lots', v: String(lotCount) }],
     sections: [{ title: 'Lots', items: lots.map((l?: any) => ({ t: l.id + ' · ' + l.name, s: l.status + ' · ' + MBA.qfmt(l.avail, l.unit), go: () => c.openDrawer('lot', l.id) })) }],
-    inputs: [V.inp(c, 'label', 'Subcategory name', s.label), V.inp(c, 'move', 'Move to category (type its name)', '')], actions: acts };
+    inputs: [V.inp(c, 'label', 'Subcategory name *', s.label), V.inp(c, 'move', 'Move to category (type its name)', '')], actions: acts };
 };
 D.newCat = (c?: any) => ({ title: 'New category', sub: 'Shown in the app once it has at least one subcategory', fields: [], sections: [],
-  inputs: [V.inp(c, 'label', 'Category name', ''), V.inp(c, 'subs', 'Subcategories, comma separated', '')],
+  inputs: [V.inp(c, 'label', 'Category name *', ''), V.inp(c, 'subs', 'Subcategories, comma separated', '')],
   actions: [V.act(c, 'Create category', () => { const db = c.state.db, n = V.val(c, 'label', '').trim(); if (!n) return c.toast('Name the category'); const id = slug(n); if (V.cats(db).some((x?: any) => x.id === id)) return c.toast('That category already exists'); const subs = V.val(c, 'subs', '').split(',').map((x?: any) => x.trim()).filter(Boolean); const dup = subs.find((x?: any) => V.subOf(db, slug(x))); if (dup) return c.toast(dup + ' already exists in another category'); db.cats.push({ id, label: n, active: subs.length > 0, subs: subs.map((x?: any) => ({ id: slug(x), label: x, active: true })) }); V.log(c, 'Category', id, 'Category created', '', n); c.form = {}; c.commit(n + ' created'); if (db.live && V.persistCategory) { V.persistCategory(c, 'create', { id, label: n, active: subs.length > 0 }, { name: n, subcategories: subs }); return; } c.openDrawer('cat', id); }, 1, 'catalogue')] });
 // wrap lot drawers so category is shown and validated
 const lotD = D.lot, newLotD = D.newLot;

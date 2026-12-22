@@ -16,13 +16,13 @@ export function LoginStep({ lg }: { lg: SignInVM['lg'] }) {
         <button type="button" onClick={lg.viaWa} style={sx(lg.tabW)}>WhatsApp</button>
       </div>
       <label className={styles.field}>
-        <span className={styles.fieldLabel}>{lg.fieldLabel}</span>
-        <input value={lg.id} onChange={lg.setId} placeholder={lg.placeholder} className={styles.input} autoComplete="username" />
+        <span className={styles.fieldLabel}>{lg.fieldLabel} *</span>
+        <input value={lg.id} onChange={lg.setId} placeholder={lg.placeholder} className={styles.input} autoComplete="username" required aria-required="true" />
       </label>
       {lg.showPassword && (
         <label className={styles.field}>
-          <span className={styles.fieldLabel}>PASSWORD</span>
-          <input value={lg.password} onChange={lg.setPassword} type="password" placeholder="Your password" className={styles.input} autoComplete="current-password" />
+          <span className={styles.fieldLabel}>PASSWORD *</span>
+          <input value={lg.password} onChange={lg.setPassword} type="password" placeholder="Your password" className={styles.input} autoComplete="current-password" required aria-required="true" />
         </label>
       )}
       <span style={sx(lg.errStyle)}>{lg.err}</span>

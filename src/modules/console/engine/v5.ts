@@ -255,7 +255,7 @@ D.sfile = (c?: any, key?: any) => {
     preview: { img: !missing && !pdf ? src : '', open: !missing ? src : '', ph: missing ? 'File unavailable' : pdf ? 'PDF' : ((f.kind === 'photo' ? 'PHOTO · ' : 'PDF · ') + f.label.toUpperCase() + ' · ' + f.name) },
     fields: [kv('File', f.name + (f.size ? ' · ' + f.size : '')), kv('Uploaded by', cu.name + ' in the app'), kv('Uploaded', A.fmt(o.at)), kv('Material', o.sell.name + ' · ' + A.qfmt(o.sell.qty, o.sell.unit) + ' · ' + o.sell.grade), kv('Re-upload note', f.flag)],
     sections: [{ title: 'All uploads · ' + fs.length, items: fs.map((x?: any, k?: any) => { const doc = sellPdf(x); const shot = sellSrc(x); const gone = !shot; return { t: (k === i ? '● ' : '') + x.label, s: x.name, ph: gone ? 'File unavailable' : doc ? 'PDF' : '', img: !gone && !doc ? shot : '', go: () => c.openDrawer('sfile', oid + '|' + k) }; }) }],
-    inputs: [V.inp(c, 'why', 'What is wrong (if asking for a re-upload)', '', true)], actions: acts };
+    inputs: [V.inp(c, 'why', 'What is wrong (if asking for a re-upload) *', '', true)], actions: acts };
 };
 
 // ---------- customer documents ----------

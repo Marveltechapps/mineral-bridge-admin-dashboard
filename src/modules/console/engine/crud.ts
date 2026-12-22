@@ -85,8 +85,8 @@ function orderForm(c?: any, o?: any) {
   if (quoted || o.rejected) return null;
   const s = o.sell;
   return { title: 'Edit ' + o.id, sub: 'Material details can change until a quotation is issued', mode: 'Edit', perm: 'ops', cta: 'Save changes', back: close(c),
-    fields: [F('name', 'Material', s.name, 'text', null, 1), F('qty', 'Declared quantity', s.qty, 'num', null, 1), F('unit', 'Unit', s.unit, 'choice', ['g', 'kg', 't', 'ct'], 1), F('form', 'Form', s.form), F('grade', 'Grade', s.grade), F('photos', 'Photos received', s.photos, 'num', null, 1), F('details', 'Details', s.details, 'area')],
-    save: (v?: any) => { if (v.photos < db.settings.minPhotos) return 'At least ' + db.settings.minPhotos + ' photos are required'; const before = A.qfmt(s.qty, s.unit) + ' ' + s.name; Object.assign(s, v); V.log(c, 'Sell request', o.id, 'Material details changed', before, A.qfmt(s.qty, s.unit) + ' ' + s.name); c.setState({ drawer: null }); c.commit(o.id + ' updated'); } };
+    fields: [F('name', 'Material', s.name, 'text', null, 1), F('qty', 'Declared quantity', s.qty, 'num', null, 1), F('unit', 'Unit', s.unit, 'choice', ['g', 'kg', 't', 'ct'], 1), F('form', 'Form', s.form, 'text', null, 1), F('grade', 'Grade', s.grade, 'text', null, 1), F('photos', 'Photos received', s.photos, 'num', null, 1), F('details', 'Details', s.details, 'area', null, 1)],
+    save: (v?: any) => { if (!String(v.form || '').trim()) return 'Enter the form'; if (!String(v.grade || '').trim()) return 'Enter the grade'; if (String(v.details || '').trim().length < 10) return 'Describe the mineral in at least 10 characters'; if (v.photos < db.settings.minPhotos) return 'At least ' + db.settings.minPhotos + ' photos are required'; const before = A.qfmt(s.qty, s.unit) + ' ' + s.name; Object.assign(s, v); V.log(c, 'Sell request', o.id, 'Material details changed', before, A.qfmt(s.qty, s.unit) + ' ' + s.name); c.setState({ drawer: null }); c.commit(o.id + ' updated'); } };
 }
 function orderDelete(c?: any, o?: any) {
   const db = c.state.db, buy = o.kind === 'buy';
@@ -125,11 +125,14 @@ V.newBuy = (c?: any) => {
 V.newSell = (c?: any) => {
   const db = c.state.db, sellers = db.customers.filter((x?: any) => x.role !== 'buyer' && x.kyc === 'approved' && x.status === 'active').map((x?: any) => [x.id, x.name + (x.business ? ' · ' + x.business : '')]);
   V.form(c, 'newSell', { title: 'New sell request', sub: 'Submitted on behalf of a verified seller. It starts at “Reviewed by operations”.', mode: 'New', perm: 'ops', cta: 'Create request',
-    fields: [F('cust', 'Seller (verified only)', sellers[0] && sellers[0][0], 'choice', sellers, 1), F('name', 'Material', '', 'text', null, 1), F('mineral', 'Mineral key (e.g. gold, copper, lithium)', 'gold', 'text', null, 1), F('qty', 'Declared quantity', '', 'num', null, 1), F('unit', 'Unit', 'kg', 'choice', ['g', 'kg', 't', 'ct'], 1), F('form', 'Form', ''), F('grade', 'Grade (seller’s estimate)', ''), F('photos', 'Photos received', db.settings.minPhotos, 'num', null, 1), F('details', 'Details', '', 'area')],
+    fields: [F('cust', 'Seller (verified only)', sellers[0] && sellers[0][0], 'choice', sellers, 1), F('name', 'Material', '', 'text', null, 1), F('mineral', 'Mineral key (e.g. gold, copper, lithium)', 'gold', 'text', null, 1), F('qty', 'Declared quantity', '', 'num', null, 1), F('unit', 'Unit', 'kg', 'choice', ['g', 'kg', 't', 'ct'], 1), F('form', 'Form', '', 'text', null, 1), F('grade', 'Grade (seller’s estimate)', '', 'text', null, 1), F('photos', 'Photos received', db.settings.minPhotos, 'num', null, 1), F('details', 'Details', '', 'area', null, 1)],
     save: (v?: any) => {
       if (!(Number(v.qty) > 0)) return 'Enter a quantity greater than zero';
       if (!String(v.name || '').trim()) return 'Enter the material name';
       if (!String(v.mineral || '').trim()) return 'Enter the mineral key';
+      if (!String(v.form || '').trim()) return 'Enter the form';
+      if (!String(v.grade || '').trim()) return 'Enter the grade';
+      if (String(v.details || '').trim().length < 10) return 'Describe the mineral in at least 10 characters';
       if (v.photos < db.settings.minPhotos) return 'At least ' + db.settings.minPhotos + ' photos are required';
       if (db.live && V.persistSell) { V.persistSell(c, { cust: A.cust(db, v.cust), mineral: v.mineral, name: v.name, qty: v.qty, unit: v.unit, form: v.form, grade: v.grade, photos: v.photos, details: v.details }); return; }
       const id = nextNo(db.orders.map((o?: any) => o.id), 'MB-SELL-26-', 20400), t = now(), m = V.me(c);
@@ -237,7 +240,7 @@ const REASONS = ['No longer needed', 'Delivery delayed', 'Paid twice', 'Quantity
 V.newRefund = (c?: any, orderId?: any) => {
   const db = c.state.db;
   V.form(c, 'newRf', { title: 'New refund request', sub: 'Raised on behalf of a buyer, for example after a phone call.', mode: 'New', perm: 'finance', cta: 'Create refund request',
-    fields: [F('order', 'Order ID', orderId || '', 'text', null, 1), F('type', 'Type', 'partial', 'choice', [['partial', 'Partial'], ['full', 'Full — cancels the order']], 1), F('amount', 'Amount for a partial refund ($)', '', 'num'), F('reason', 'Reason', REASONS[0], 'choice', REASONS, 1), F('note', 'What happened', '', 'area', null, 1), F('dest', 'Refund to', 'original', 'choice', [['original', 'Original payment method'], ['bank', 'Bank account']], 1), F('bank', 'Bank, account and SWIFT (bank refunds only)', '')],
+    fields: [F('order', 'Order ID', orderId || '', 'text', null, 1), F('type', 'Type', 'partial', 'choice', [['partial', 'Partial'], ['full', 'Full — cancels the order']], 1), F('amount', 'Amount for a partial refund ($)', '', 'num', null, 1), F('reason', 'Reason', REASONS[0], 'choice', REASONS, 1), F('note', 'What happened', '', 'area', null, 1), F('dest', 'Refund to', 'original', 'choice', [['original', 'Original payment method'], ['bank', 'Bank account']], 1), F('bank', 'Bank, account and SWIFT (bank refunds only)', '')],
     save: (v?: any) => {
       const o = db.orders.find((x?: any) => x.id === String(v.order).toUpperCase().trim());
       if (!o) return 'No order with that ID'; if (!o.pay) return o.id + ' has no payment to refund';

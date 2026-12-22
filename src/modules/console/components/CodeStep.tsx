@@ -16,7 +16,10 @@ export function CodeStep({ cd }: { cd: SignInVM['cd'] }) {
         <span className={styles.whoName}>{cd.who}</span>
         <span className={styles.whoRole}>{cd.role}</span>
       </div>
-      <input value={cd.code} onChange={cd.set} placeholder="0000" maxLength={4} className={styles.code} aria-label="4-digit code" />
+      <label className={styles.field}>
+        <span className={styles.fieldLabel}>VERIFICATION CODE *</span>
+        <input value={cd.code} onChange={cd.set} placeholder="0000" maxLength={4} className={styles.code} aria-label="4-digit code" required aria-required="true" />
+      </label>
       <span style={sx(cd.errStyle)}>{cd.err}</span>
       <div className={styles.hintRow}>
         <span>Code expires in 5 min · check your email</span>

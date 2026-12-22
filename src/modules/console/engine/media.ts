@@ -68,8 +68,8 @@ D.ldoc = (c?: any, key?: any) => {
   return { title: d.type, sub: lid + ' · ' + d.name, pill: 'v' + d.ver, pillStyle: V.pill('info'),
     fields: [{ k: 'File', v: d.name + ' · ' + d.size }, { k: 'Uploaded', v: M().fmt(d.at) + ' by ' + d.by }, { k: 'Visible to buyers', v: d.visible ? 'Yes — shown on the lot in the app' : 'No — admin only' }],
     sections: [{ title: 'Version history', items: [{ t: 'v' + d.ver + ' · ' + d.name, s: 'Current · ' + M().fmt(d.at) + ' · ' + d.by, btns: [{ label: 'Download', go: () => dlDoc(c, l, d) }] }].concat(d.history.map((h?: any) => ({ t: 'v' + h.ver + ' · ' + h.name, s: M().fmt(h.at) + ' · ' + h.by + ' · ' + h.size, btns: [{ label: 'Download', go: () => V.download(h.name.replace(/\.[a-z0-9]+$/i, '') + '-v' + h.ver + '.pdf', h.file || docBlob(c, l, Object.assign({}, d, h))) }, { label: 'Restore', go: gate(c, () => { if (l.live) return c.toast('Download this version and re-upload it to restore it'); d.history.unshift({ ver: d.ver, name: d.name, at: d.at, by: d.by, size: d.size, file: d.file }); d.ver++; d.name = h.name; d.file = h.file; d.size = h.size; d.at = now(); d.by = V.me(c).name; V.log(c, 'Lot', lid, 'Document version restored', '', 'v' + h.ver + ' → v' + d.ver); sync(l); c.commit('Restored as v' + d.ver); }) }] }))) }],
-    inputs: [V.inp(c, 'dname', 'File name', d.name), V.inp(c, 'dtype', 'Document type (Test report, Certificate of analysis, Origin declaration, Kimberley Process certificate, Export permit / licence, Other)', d.type)],
-    actions: [V.act(c, 'Save details', () => { const n = V.val(c, 'dname', d.name).trim(), t = V.val(c, 'dtype', d.type).trim(); if (!n) return c.toast('File name cannot be empty'); if (l.live && V.persistMediaUpdate) { c.form = {}; V.persistMediaUpdate(c, l, d.id, { name: n, type: t }, 'Document details saved'); return; } V.log(c, 'Lot', lid, 'Document details edited', d.name + ' · ' + d.type, n + ' · ' + t); d.name = n; d.type = t; sync(l); c.form = {}; c.commit('Document details saved'); }, 1, 'catalogue'),
+    inputs: [V.inp(c, 'dname', 'File name *', d.name), V.inp(c, 'dtype', 'Document type (Test report, Certificate of analysis, Origin declaration, Kimberley Process certificate, Export permit / licence, Other) *', d.type)],
+    actions: [V.act(c, 'Save details', () => { const n = V.val(c, 'dname', d.name).trim(), t = V.val(c, 'dtype', d.type).trim(); if (!n) return c.toast('File name cannot be empty'); if (!t) return c.toast('Document type cannot be empty'); if (l.live && V.persistMediaUpdate) { c.form = {}; V.persistMediaUpdate(c, l, d.id, { name: n, type: t }, 'Document details saved'); return; } V.log(c, 'Lot', lid, 'Document details edited', d.name + ' · ' + d.type, n + ' · ' + t); d.name = n; d.type = t; sync(l); c.form = {}; c.commit('Document details saved'); }, 1, 'catalogue'),
       { label: 'Download', style: V.B[2], go: () => dlDoc(c, l, d) },
       V.act(c, 'Re-upload new version', () => replaceDoc(c, l, d), 2, 'catalogue'),
       V.act(c, d.visible ? 'Hide from buyers' : 'Show to buyers', () => { if (l.live && V.persistMediaUpdate) { V.persistMediaUpdate(c, l, d.id, { visible: !d.visible }, d.visible ? d.name + ' is admin only' : 'Buyers can now see ' + d.name); return; } d.visible = !d.visible; V.log(c, 'Lot', lid, d.visible ? 'Document shown to buyers' : 'Document hidden from buyers', '', d.name); c.commit(d.visible ? 'Buyers can now see ' + d.name : d.name + ' is admin only'); }, 2, 'catalogue'),
@@ -288,12 +288,17 @@ D.newLot = (c?: any) => {
       const mineral = V.val(c, 'mineral', '');
       const filed = V.subOf ? V.subOf(db, mineral) : null;
       if (!filed || !filed.sub.active || !filed.cat.active) return c.toast('Pick an active subcategory');
+      if (!String(V.val(c, 'form', '')).trim()) return c.toast('Enter the form');
       const avail = +V.val(c, 'avail', '');
       if (!(avail > 0)) return c.toast('Enter a quantity greater than 0');
+      const minRaw = String(V.val(c, 'min', '')).trim(), refRaw = String(V.val(c, 'ref', '')).trim();
+      if (!minRaw) return c.toast('Enter the minimum order');
+      if (!refRaw) return c.toast('Enter the reference price');
       const origin = String(V.val(c, 'origin', '') || '').trim();
       if (origin.length < 2) return c.toast('Add an origin');
-      const minOrder = +V.val(c, 'min', 0);
-      V.persistLotCreate(c, { name, mineral, unit: u, avail, origin, form: V.val(c, 'form', ''), grade: V.val(c, 'cert', ''), minOrder: minOrder > 0 ? minOrder : undefined }, { media: s.media.map((m?: any) => m.file).filter(Boolean), docs: s.docs.map((d?: any) => d.file).filter(Boolean) });
+      const minOrder = +minRaw, referencePrice = +refRaw;
+      if ([minOrder, referencePrice].some(x => isNaN(x) || x < 0)) return c.toast('Enter valid numbers');
+      V.persistLotCreate(c, { name, mineral, unit: u, avail, origin, form: V.val(c, 'form', ''), grade: V.val(c, 'cert', ''), minOrder: minOrder > 0 ? minOrder : undefined, referencePrice: referencePrice > 0 ? referencePrice : undefined }, { media: s.media.map((m?: any) => m.file).filter(Boolean), docs: s.docs.map((d?: any) => d.file).filter(Boolean) });
       c.nl = { media: [], docs: [] };
       return;
     }
@@ -343,7 +348,7 @@ D.kycDoc = (c?: any, id?: any) => {
     preview: (() => { const shot = kycDocPreview(d); return { img: shot.img, open: shot.open || d.url || '', ph: shot.ph || ((pdf ? 'PDF · ' : 'IMAGE · ') + d.label.toUpperCase() + ' · ' + name) }; })(),
     fields: [kv('File', name + (d.size ? ' · ' + d.size : '')), kv('Customer', cu.name + (cu.business ? ' · ' + cu.business : '')), kv('Name on account', cu.name), kv('Country', cu.country), kv('ID type', k.idType), kv('Submitted', MBA.fmt(k.at)), kv('Status', kycWord(d.status)), kv('Note', d.note)],
     sections: [{ title: 'Check before verifying', items: (d.kind === 'selfie' ? ['Face matches the ID photo', 'ID held is the same document submitted', 'Not a screen photo or printout'] : d.kind === 'address' ? ['Dated within the last 3 months', 'Name matches the account', 'Address is complete and legible'] : d.kind === 'business' ? ['Registration or licence number visible', 'Business name matches the account', 'Not expired'] : ['All four corners visible, no glare', 'Name and date of birth legible', 'Not expired']).map(t => ({ t })) }],
-    inputs: open && can && d.status !== 'flagged' ? [V.inp(c, 'docNote', 'What is wrong (if flagging)', '', true)] : [], actions: acts
+    inputs: open && can && d.status !== 'flagged' ? [V.inp(c, 'docNote', 'What is wrong (if flagging) *', '', true)] : [], actions: acts
   };
 };
 // "Request documents" sends only flagged documents when any are flagged

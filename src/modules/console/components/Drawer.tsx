@@ -125,7 +125,7 @@ export function Drawer({ dw }: { dw: DrawerVM }) {
           ))}
           {dw.hasReply && (
             <div className={styles.reply}>
-              <span className={styles.eyebrow}>REPLY</span>
+              <span className={styles.eyebrow}>REPLY *</span>
               <div className={styles.saved}>
                 {dw.replies.map((r, i) => <button type="button" key={i} onClick={r.go} className={styles.savedReply}>{r.label}</button>)}
               </div>
